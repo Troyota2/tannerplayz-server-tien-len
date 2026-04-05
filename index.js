@@ -6,8 +6,8 @@ const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, g
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: "*", methods: ["GET", "POST"] },
-  path: "tien-len/socket.io"
+  cors: { origin: "https://tannerplayz.com", methods: ["GET", "POST"] },
+  path: "/tien-len/socket.io"
 });
 
 const activityLog = [];
