@@ -15,7 +15,7 @@ function logActivity(msg) {
   if (activityLog.length > 50) activityLog.pop();
 }
 
-app.get('/', (req, res) => {
+app.get('/tien-len', (req, res) => {
   res.set('Cache-Control', 'no-store');
 
   const rooms = getRooms();
