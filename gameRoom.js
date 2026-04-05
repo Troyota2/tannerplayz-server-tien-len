@@ -1,0 +1,82 @@
+const { initializeGameState, playTurn } = require('./gameLogic');
+
+const rooms = {}; // All active game rooms
+
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 4; i++)
+    code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+function createRoom() {
+  let code = generateRoomCode();
+  while (rooms[code]) code = generateRoomCode(); // Ensure unique code
+  rooms[code] = {
+    code,
+    players: [],   // { id, name, socketId }
+    gameState: null,
+    started: false
+  };
+  return rooms[code];
+}
+
+function joinRoom(code, playerName, socketId) {
+  const room = rooms[code];
+  if (!room) return { error: 'Room not found' };
+  if (room.started) return { error: 'Game already started' };
+  if (room.players.length >= 4) return { error: 'Room is full' };
+  const player = {
+    id: room.players.length,
+    name: playerName,
+    socketId
+  };
+  room.players.push(player);
+  return { success: true, player, room };
+}
+
+function startGame(code) {
+  const room = rooms[code];
+  if (!room) return { error: 'Room not found' };
+  if (room.players.length !== 4) return { error: 'Need exactly 4 players' };
+  const playerNames = room.players.map(p => p.name);
+  room.gameState = initializeGameState(playerNames);
+  room.started = true;
+  return { success: true, gameState: room.gameState };
+}
+
+function handlePlay(code, socketId, cards) {
+  const room = rooms[code];
+  if (!room || !room.gameState) return { error: 'Game not found' };
+  const player = room.players.find(p => p.socketId === socketId);
+  if (!player) return { error: 'Player not found' };
+  if (room.gameState.currentPlayerIndex !== player.id) return { error: 'Not your turn' };
+  const success = playTurn(room.gameState, cards);
+  if (!success) return { error: 'Invalid play' };
+  return { success: true, gameState: room.gameState };
+}
+
+function handlePass(code, socketId) {
+  return handlePlay(code, socketId, null);
+}
+
+function removePlayer(socketId) {
+  // Find and clean up any room this player was in
+  for (const code in rooms) {
+    const room = rooms[code];
+    const index = room.players.findIndex(p => p.socketId === socketId);
+    if (index !== -1) {
+      room.players.splice(index, 1);
+      if (room.players.length === 0) delete rooms[code]; // Delete empty rooms
+      return { code, room };
+    }
+  }
+  return null;
+}
+
+function getRoom(code) {
+  return rooms[code] || null;
+}
+
+module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom };
