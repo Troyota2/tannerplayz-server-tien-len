@@ -79,4 +79,8 @@ function getRoom(code) {
   return rooms[code] || null;
 }
 
-module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom };
+function getRooms() {
+  return rooms;
+}
+
+module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms };
