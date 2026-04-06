@@ -253,8 +253,9 @@ function triggerBotTurns(code, onStateUpdate) {
     const botPlayer = gs.players[currentPlayerId];
     const decision = getBotPlay(botPlayer.hand, gs.currentPlay);
 
-    playTurn(gs, decision); // null = pass, array = play cards
-    onStateUpdate(code);    // broadcast to all clients
+    const success = playTurn(gs, decision);
+    if (!success) playTurn(gs, null);
+    onStateUpdate(code);
 
     // Recurse in case the next player is also a bot
     triggerBotTurns(code, onStateUpdate);
