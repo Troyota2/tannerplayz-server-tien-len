@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost } = require('./gameRoom');
+const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost } = require('./gameRoom');
 
 const app = express();
 const server = http.createServer(app);
@@ -330,6 +330,37 @@ io.on('connection', (socket) => {
       hostId: result.room.hostId
     });
     logActivity(`${result.player.name} left room ${code}`);
+  });
+
+  socket.on('kick_player', ({ code, targetPlayerId }) => {
+    const room = getRoom(code);
+    if (!room) return;
+    const requester = room.players.find(p => p.socketId === socket.id);
+    if (!requester || requester.id !== room.hostId) return; // Only host can kick
+    const result = kickPlayer(code, targetPlayerId);
+    if (!result) return;
+    if (result.kickedSocketId) {
+      io.to(result.kickedSocketId).emit('kicked', { reason: 'You were kicked by the host.' });
+    }
+    io.to(code).emit('player_joined', {
+      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      hostId: room.hostId
+    });
+    logActivity(`${result.player.name} was kicked from room ${code}`);
+  });
+
+  socket.on('promote_host', ({ code, targetPlayerId }) => {
+    const room = getRoom(code);
+    if (!room) return;
+    const requester = room.players.find(p => p.socketId === socket.id);
+    if (!requester || requester.id !== room.hostId) return;
+    const result = promotePlayerToHost(code, targetPlayerId);
+    if (!result) return;
+    io.to(code).emit('player_joined', {
+      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      hostId: result.room.hostId
+    });
+    logActivity(`${requester.name} promoted ${result.player.name} to host in room ${code}`);
   });
 
   socket.on('start_game', (code) => {

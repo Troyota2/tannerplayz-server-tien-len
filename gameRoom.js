@@ -85,6 +85,27 @@ function removePlayer(socketId) {
   return null;
 }
 
+function kickPlayer(code, targetPlayerId) {
+  const room = rooms[code];
+  if (!room) return null;
+  const index = room.players.findIndex(p => p.id === targetPlayerId);
+  if (index === -1) return null;
+  const player = room.players[index];
+  const kickedSocketId = player.socketId;
+  room.players.splice(index, 1);
+  if (room.hostId === player.id) promoteHost(code);
+  return { kickedSocketId, player };
+}
+
+function promotePlayerToHost(code, targetPlayerId) {
+  const room = rooms[code];
+  if (!room) return null;
+  const player = room.players.find(p => p.id === targetPlayerId);
+  if (!player) return null;
+  room.hostId = targetPlayerId;
+  return { room, player };
+}
+
 function getRoom(code) {
   return rooms[code] || null;
 }
@@ -151,4 +172,4 @@ function promoteHost(code) {
   }
 }
 
-module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost };
+module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost };
