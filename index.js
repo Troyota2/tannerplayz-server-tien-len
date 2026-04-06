@@ -403,15 +403,35 @@ io.on('connection', (socket) => {
 
       setTimeout(() => {
         const currentRoom = getRoom(code);
-        if (!currentRoom) return; // Room already closed
+        if (!currentRoom) return;
+        if (!currentRoom.started) {
+          // In the lobby, just remove the player slot so someone else can join
+          const index = currentRoom.players.findIndex(p => p.id === player.id);
+          if (index === -1) return; // Already removed or reconnected
+          const currentPlayer = currentRoom.players[index];
+          if (currentPlayer.status === 'connected') return; // They reconnected
+          currentRoom.players.splice(index, 1);
+          if (currentRoom.players.length === 0) {
+            closeRoom(code);
+            return;
+          }
+          if (currentRoom.hostId === player.id) promoteHost(code);
+          io.to(code).emit('player_joined', {
+            players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+            hostId: currentRoom.hostId
+          });
+          logActivity(`${player.name} removed from lobby ${code} after disconnect`);
+          return;
+        }
+        // In-game: close the room if they don't reconnect
         const currentPlayer = currentRoom.players.find(p => p.id === player.id);
-        if (!currentPlayer || currentPlayer.status === 'connected') return; // They reconnected
+        if (!currentPlayer || currentPlayer.status === 'connected') return;
         const socketIds = closeRoom(code);
         for (const sid of socketIds) {
           io.to(sid).emit('room_closed', { reason: `${player.name} disconnected and couldn't reconnect.` });
         }
         logActivity(`Room ${code} closed because ${player.name} didn't reconnect`);
-      }, 30 * 1000); // Waits 30 seconds before closing the room
+      }, 30 * 1000);
     }
   });
 
