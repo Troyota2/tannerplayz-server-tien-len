@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts } = require('./gameRoom');
+const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer } = require('./gameRoom');
 
 const app = express();
 const server = http.createServer(app);
@@ -315,10 +315,20 @@ io.on('connection', (socket) => {
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(result.room.code);
     io.to(result.room.code).emit('player_joined', {
-      players: result.room.players.map(p => ({ id: p.id, name: p.name })),
+      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
       newPlayer: result.player.name
     });
     logActivity(`${playerName} joined room ${code.toUpperCase()}`);
+  });
+
+  socket.on('leave_lobby', (code) => {
+    const result = removePlayer(socket.id);
+    if (!result) return;
+    socket.leave(code);
+    io.to(code).emit('player_joined', {
+      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status }))
+    });
+    logActivity(`${result.player.name} left room ${code}`);
   });
 
   socket.on('start_game', (code) => {
@@ -350,13 +360,44 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    const result = removePlayer(socket.id);
+    const result = disconnectPlayer(socket.id);
     if (result) {
-      io.to(result.code).emit('player_left', {
-        players: result.room.players.map(p => ({ id: p.id, name: p.name }))
+      const { code, room, player } = result;
+      io.to(code).emit('player_joined', {
+        players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status }))
       });
+      logActivity(`${player.name} disconnected from room ${code}`);
+
+      setTimeout(() => {
+        const currentRoom = getRoom(code);
+        if (!currentRoom) return; // Room already closed
+        const currentPlayer = currentRoom.players.find(p => p.id === player.id);
+        if (!currentPlayer || currentPlayer.status === 'connected') return; // They reconnected
+        const socketIds = closeRoom(code);
+        for (const sid of socketIds) {
+          io.to(sid).emit('room_closed', { reason: `${player.name} disconnected and couldn't reconnect.` });
+        }
+        logActivity(`Room ${code} closed because ${player.name} didn't reconnect`);
+      }, 30 * 1000); // Waits 30 seconds before closing the room
     }
-    logActivity(`Player disconnected`);
+  });
+
+  socket.on('reconnect_player', (token) => {
+    const result = reconnectPlayer(token, socket.id);
+    if (!result) { socket.emit('reconnect_failed'); return; }
+    const { code, room, player } = result;
+    socket.join(code);
+    socket.emit('reconnect_success', {
+      code,
+      playerId: player.id,
+      hand: room.gameState ? room.gameState.players[player.id].hand : null,
+      currentPlayerIndex: room.gameState ? room.gameState.currentPlayerIndex : null,
+      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status }))
+    });
+    io.to(code).emit('player_joined', {
+      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status }))
+    });
+    logActivity(`${player.name} reconnected to room ${code}`);
   });
 });
 

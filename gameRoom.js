@@ -31,7 +31,9 @@ function joinRoom(code, playerName, socketId) {
   const player = {
     id: room.players.length,
     name: playerName,
-    socketId
+    socketId,
+    status: "connected",
+    reconnectToken: null
   };
   room.players.push(player);
   room.lastActivity = Date.now();
@@ -64,14 +66,14 @@ function handlePass(code, socketId) {
 }
 
 function removePlayer(socketId) {
-  // Find and clean up any room this player was in
   for (const code in rooms) {
     const room = rooms[code];
     const index = room.players.findIndex(p => p.socketId === socketId);
     if (index !== -1) {
+      const player = room.players[index];
       room.players.splice(index, 1);
-      if (room.players.length === 0) delete rooms[code]; // Delete empty rooms
-      return { code, room };
+      if (room.players.length === 0) delete rooms[code];
+      return { code, room, player };
     }
   }
   return null;
@@ -107,4 +109,30 @@ function checkLobbyTimeouts() {
   return timedOut;
 }
 
-module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms };
+function disconnectPlayer(socketId) {
+  for (const code in rooms) {
+    const room = rooms[code];
+    const player = room.players.find(p => p.socketId === socketId);
+    if (player) {
+      player.status = 'disconnected';
+      player.socketId = null;
+      return { code, room, player };
+    }
+  }
+  return null;
+}
+
+function reconnectPlayer(token, newSocketId) {
+  for (const code in rooms) {
+    const room = rooms[code];
+    const player = room.players.find(p => p.reconnectToken === token);
+    if (player) {
+      player.socketId = newSocketId;
+      player.status = 'connected';
+      return { code, room, player };
+    }
+  }
+  return null;
+}
+
+module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer };
