@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost } = require('./gameRoom');
+const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns } = require('./gameRoom');
 
 const app = express();
 const server = http.createServer(app);
@@ -314,7 +314,7 @@ io.on('connection', (socket) => {
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(result.room.code);
     io.to(result.room.code).emit('player_joined', {
-      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       newPlayer: result.player.name,
       hostId: result.room.hostId
     });
@@ -326,7 +326,7 @@ io.on('connection', (socket) => {
     if (!result) return;
     socket.leave(code);
     io.to(code).emit('player_joined', {
-      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: result.room.hostId
     });
     logActivity(`${result.player.name} left room ${code}`);
@@ -343,7 +343,7 @@ io.on('connection', (socket) => {
       io.to(result.kickedSocketId).emit('kicked', { reason: 'You were kicked by the host.' });
     }
     io.to(code).emit('player_joined', {
-      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: room.hostId
     });
     logActivity(`${result.player.name} was kicked from room ${code}`);
@@ -357,10 +357,44 @@ io.on('connection', (socket) => {
     const result = promotePlayerToHost(code, targetPlayerId);
     if (!result) return;
     io.to(code).emit('player_joined', {
-      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: result.room.hostId
     });
     logActivity(`${requester.name} promoted ${result.player.name} to host in room ${code}`);
+  });
+
+  socket.on('fill_and_start', (code) => {
+    const room = getRoom(code);
+    if (!room) return;
+    const requester = room.players.find(p => p.socketId === socket.id);
+    if (!requester || requester.id !== room.hostId) return;
+
+    const emptySlots = 4 - room.players.length;
+    for (let i = 0; i < emptySlots; i++) addBot(code);
+
+    const result = startGame(code);
+    if (result.error) { socket.emit('error', result.error); return; }
+
+    room.players.forEach(player => {
+      if (player.isBot) return;
+      const playerSocket = io.sockets.sockets.get(player.socketId);
+      if (playerSocket) {
+        playerSocket.emit('game_started', {
+          hand: result.gameState.players[player.id].hand,
+          currentPlayerIndex: result.gameState.currentPlayerIndex,
+          turnOrder: result.gameState.turnOrder,
+          players: room.players.map(p => ({
+            id: p.id,
+            name: p.name,
+            cardCount: result.gameState.players[p.id].hand.length,
+            isBot: p.isBot || false
+          }))
+        });
+      }
+    });
+
+    triggerBotTurns(code, broadcastGameState);
+    logActivity(`${requester.name} filled ${emptySlots} bot(s) and started room ${code}`);
   });
 
   socket.on('start_game', (code) => {
@@ -373,22 +407,29 @@ io.on('connection', (socket) => {
         playerSocket.emit('game_started', {
           hand: result.gameState.players[player.id].hand,
           currentPlayerIndex: result.gameState.currentPlayerIndex,
-          players: result.gameState.players.map(p => ({ id: p.id, name: p.name, cardCount: p.hand.length }))
+          turnOrder: result.gameState.turnOrder,
+          players: room.players.map(p => ({
+            id: p.id,
+            name: p.name,
+            cardCount: result.gameState.players[p.id].hand.length,
+            isBot: p.isBot || false
+          }))
         });
       }
     });
+    triggerBotTurns(code.toUpperCase(), broadcastGameState);
   });
 
   socket.on('play_cards', ({ code, cards }) => {
     const result = handlePlay(code.toUpperCase(), socket.id, cards);
     if (result.error) { socket.emit('error', result.error); return; }
-    broadcastGameState(code.toUpperCase(), result.gameState);
+    broadcastGameState(code.toUpperCase());
   });
 
   socket.on('pass_turn', (code) => {
     const result = handlePass(code.toUpperCase(), socket.id);
     if (result.error) { socket.emit('error', result.error); return; }
-    broadcastGameState(code.toUpperCase(), result.gameState);
+    broadcastGameState(code.toUpperCase());
   });
 
   socket.on('disconnect', () => {
@@ -396,7 +437,7 @@ io.on('connection', (socket) => {
     if (result) {
       const { code, room, player } = result;
       io.to(code).emit('player_joined', {
-        players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+        players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
         hostId: room.hostId
       });
       logActivity(`${player.name} disconnected from room ${code}`);
@@ -417,20 +458,31 @@ io.on('connection', (socket) => {
           }
           if (currentRoom.hostId === player.id) promoteHost(code);
           io.to(code).emit('player_joined', {
-            players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+            players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
             hostId: currentRoom.hostId
           });
           logActivity(`${player.name} removed from lobby ${code} after disconnect`);
           return;
         }
-        // In-game: close the room if they don't reconnect
+        // In-game: replace with a bot if they don't reconnect in time
         const currentPlayer = currentRoom.players.find(p => p.id === player.id);
         if (!currentPlayer || currentPlayer.status === 'connected') return;
-        const socketIds = closeRoom(code);
-        for (const sid of socketIds) {
-          io.to(sid).emit('room_closed', { reason: `${player.name} disconnected and couldn't reconnect.` });
-        }
-        logActivity(`Room ${code} closed because ${player.name} didn't reconnect`);
+
+        const result = replaceWithBot(code, player.id);
+        if (!result) return;
+
+        io.to(code).emit('player_joined', {
+          players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
+          hostId: currentRoom.hostId
+        });
+        io.to(code).emit('bot_replaced_player', {
+          originalName: player.name,
+          botName: result.player.name
+        });
+        logActivity(`${player.name} replaced by bot ${result.player.name} in room ${code}`);
+
+        // If it's now the bot's turn, kick off bot turns
+        triggerBotTurns(code, broadcastGameState);
       }, 30 * 1000);
     }
   });
@@ -439,34 +491,50 @@ io.on('connection', (socket) => {
     const result = reconnectPlayer(token, socket.id);
     if (!result) { socket.emit('reconnect_failed'); return; }
     const { code, room, player } = result;
+
+    // If a bot took this player's slot, remove it and restore the human
+    if (player.isBot) {
+      removeBot(code, player.id, player.replacedPlayerName || player.name, socket.id, token);
+    }
+
     socket.join(code);
     socket.emit('reconnect_success', {
       code,
       playerId: player.id,
+      hostId: room.hostId,
       hand: room.gameState ? room.gameState.players[player.id].hand : null,
       currentPlayerIndex: room.gameState ? room.gameState.currentPlayerIndex : null,
-      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
-      hostId: room.hostId
+      turnOrder: room.gameState ? room.gameState.turnOrder : null,
+      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
     });
     io.to(code).emit('player_joined', {
-      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: room.hostId
     });
     logActivity(`${player.name} reconnected to room ${code}`);
   });
 });
 
-function broadcastGameState(code, gameState) {
+function broadcastGameState(code) {
   const room = getRoom(code);
-  if (!room) return;
+  if (!room || !room.gameState) return;
+  const gameState = room.gameState;
+
   room.players.forEach(player => {
+    if (player.isBot) return; // bots don't have sockets
     const playerSocket = io.sockets.sockets.get(player.socketId);
     if (playerSocket) {
       playerSocket.emit('game_update', {
         hand: gameState.players[player.id].hand,
         currentPlayerIndex: gameState.currentPlayerIndex,
+        turnOrder: gameState.turnOrder,
         currentPlay: gameState.currentPlay,
-        players: gameState.players.map(p => ({ id: p.id, name: p.name, cardCount: p.hand.length })),
+        players: room.players.map(p => ({
+          id: p.id,
+          name: p.name,
+          cardCount: gameState.players[p.id].hand.length,
+          isBot: p.isBot || false
+        })),
         gameOver: gameState.gameOver,
         winner: gameState.winner ? gameState.winner.name : null
       });

@@ -50,10 +50,20 @@ function initializeGameState(playerNames) {
   const players = playerNames.map((name, i) => createPlayer(i, name));
   dealCards(players, createDeck());
   const firstPlayer = findFirstPlayer(players);
+
+  // Build a shuffled turn order, but always start with the player holding 3♠
+  const otherIds = players.map(p => p.id).filter(id => id !== firstPlayer.id);
+  for (let i = otherIds.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [otherIds[i], otherIds[j]] = [otherIds[j], otherIds[i]];
+  }
+  const turnOrder = [firstPlayer.id, ...otherIds];
+
   return {
     players,
-    currentPlayerIndex: firstPlayer.id,
-    lastPlayerIndex: firstPlayer.id,
+    turnOrder,
+    currentPlayerIndex: 0,
+    lastPlayerIndex: 0,
     currentPlay: null,
     activePlayerCount: 4,
     gameOver: false,
@@ -120,7 +130,7 @@ function beats(newPlay, currentPlay) {
 function nextPlayer(game) {
   do {
     game.currentPlayerIndex = (game.currentPlayerIndex + 1) % 4;
-  } while (game.players[game.currentPlayerIndex].passed);
+  } while (game.players[game.turnOrder[game.currentPlayerIndex]].passed);
 }
 
 function checkGameWinner(game) {
@@ -128,18 +138,20 @@ function checkGameWinner(game) {
 }
 
 function getSetWinner(game) {
-  return game.players.find(player => !player.passed) || game.players[game.lastPlayerIndex];
+  const notPassed = game.players.find(player => !player.passed);
+  if (notPassed) return notPassed;
+  return game.players[game.turnOrder[game.lastPlayerIndex]];
 }
 
 function resetSet(game, winner) {
   game.players.forEach(player => player.passed = false);
-  game.currentPlayerIndex = winner.id;
+  game.currentPlayerIndex = game.turnOrder.indexOf(winner.id);
   game.currentPlay = null;
   game.activePlayerCount = 4;
 }
 
 function playTurn(game, cards) {
-  const currentPlayer = game.players[game.currentPlayerIndex];
+  const currentPlayer = game.players[game.turnOrder[game.currentPlayerIndex]];
   if(cards === null) {
     currentPlayer.passed = true;
     game.activePlayerCount--;
@@ -156,7 +168,7 @@ function playTurn(game, cards) {
   const playedValues = cards.map(card => card.value);
   currentPlayer.hand = currentPlayer.hand.filter(card => !playedValues.includes(card.value));
   game.currentPlay = cards;
-  game.lastPlayerIndex = currentPlayer.id;
+  game.lastPlayerIndex = game.currentPlayerIndex;
   const gameWinner = checkGameWinner(game);
   if(gameWinner) {
     game.gameOver = true;
