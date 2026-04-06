@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer } = require('./gameRoom');
+const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost } = require('./gameRoom');
 
 const app = express();
 const server = http.createServer(app);
@@ -315,7 +315,8 @@ io.on('connection', (socket) => {
     socket.join(result.room.code);
     io.to(result.room.code).emit('player_joined', {
       players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
-      newPlayer: result.player.name
+      newPlayer: result.player.name,
+      hostId: result.room.hostId
     });
     logActivity(`${playerName} joined room ${code.toUpperCase()}`);
   });
@@ -325,7 +326,8 @@ io.on('connection', (socket) => {
     if (!result) return;
     socket.leave(code);
     io.to(code).emit('player_joined', {
-      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status }))
+      players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      hostId: result.room.hostId
     });
     logActivity(`${result.player.name} left room ${code}`);
   });
@@ -363,7 +365,8 @@ io.on('connection', (socket) => {
     if (result) {
       const { code, room, player } = result;
       io.to(code).emit('player_joined', {
-        players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status }))
+        players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+        hostId: room.hostId
       });
       logActivity(`${player.name} disconnected from room ${code}`);
 
@@ -391,10 +394,12 @@ io.on('connection', (socket) => {
       playerId: player.id,
       hand: room.gameState ? room.gameState.players[player.id].hand : null,
       currentPlayerIndex: room.gameState ? room.gameState.currentPlayerIndex : null,
-      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status }))
+      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      hostId: room.hostId
     });
     io.to(code).emit('player_joined', {
-      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status }))
+      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status })),
+      hostId: room.hostId
     });
     logActivity(`${player.name} reconnected to room ${code}`);
   });

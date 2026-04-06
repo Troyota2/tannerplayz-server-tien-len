@@ -18,7 +18,8 @@ function createRoom() {
     players: [],   // { id, name, socketId }
     gameState: null,
     started: false,
-    lastActivity: Date.now()
+    lastActivity: Date.now(),
+    hostId: null
   };
   return rooms[code];
 }
@@ -36,6 +37,7 @@ function joinRoom(code, playerName, socketId, token = null) {
     reconnectToken: token
   };
   room.players.push(player);
+  if (room.players.length === 1) room.hostId = player.id;
   room.lastActivity = Date.now();
   return { success: true, player, room };
 }
@@ -72,7 +74,11 @@ function removePlayer(socketId) {
     if (index !== -1) {
       const player = room.players[index];
       room.players.splice(index, 1);
-      if (room.players.length === 0) delete rooms[code];
+      if (room.players.length === 0) {
+        delete rooms[code];
+      } else {
+        if (room.hostId === player.id) promoteHost(code);
+      }
       return { code, room, player };
     }
   }
@@ -116,6 +122,7 @@ function disconnectPlayer(socketId) {
     if (player) {
       player.status = 'disconnected';
       player.socketId = null;
+      if (room.hostId === player.id) promoteHost(code);
       return { code, room, player };
     }
   }
@@ -135,4 +142,13 @@ function reconnectPlayer(token, newSocketId) {
   return null;
 }
 
-module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer };
+function promoteHost(code) {
+  const room = rooms[code];
+  if (!room) return;
+  const nextHost = room.players.find(p => p.status === 'connected');
+  if (nextHost) {
+    room.hostId = nextHost.id;
+  }
+}
+
+module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost };
