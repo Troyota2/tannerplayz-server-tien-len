@@ -23,7 +23,7 @@ function createRoom() {
   return rooms[code];
 }
 
-function joinRoom(code, playerName, socketId) {
+function joinRoom(code, playerName, socketId, token = null) {
   const room = rooms[code];
   if (!room) return { error: 'Room not found' };
   if (room.started) return { error: 'Game already started' };
@@ -33,7 +33,7 @@ function joinRoom(code, playerName, socketId) {
     name: playerName,
     socketId,
     status: "connected",
-    reconnectToken: null
+    reconnectToken: token
   };
   room.players.push(player);
   room.lastActivity = Date.now();

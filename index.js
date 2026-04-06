@@ -301,17 +301,16 @@ setInterval(() => {
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
 
-  socket.on('create_room', (playerName) => {
+  socket.on('create_room', ({ playerName, token }) => {
     const room = createRoom();
-    const result = joinRoom(room.code, playerName, socket.id);
+    const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(room.code);
     socket.emit('room_created', { code: room.code, player: result.player });
     logActivity(`Room ${room.code} created by ${playerName}`);
   });
-
-  socket.on('join_room', ({ code, playerName }) => {
-    const result = joinRoom(code.toUpperCase(), playerName, socket.id);
+  socket.on('join_room', ({ code, playerName, token }) => {
+    const result = joinRoom(code.toUpperCase(), playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(result.room.code);
     io.to(result.room.code).emit('player_joined', {
