@@ -65,6 +65,7 @@ function initializeGameState(playerNames) {
     currentPlayerIndex: 0,
     lastPlayerIndex: 0,
     currentPlay: null,
+    lastPlays: {},
     activePlayerCount: 4,
     gameOver: false,
     winner: null
@@ -170,6 +171,7 @@ function playTurn(game, cards) {
   currentPlayer.hand = currentPlayer.hand.filter(card => !playedValues.includes(card.value));
   game.currentPlay = cards;
   game.lastPlayerIndex = game.currentPlayerIndex;
+  game.lastPlays[currentPlayer.id] = cards;
   const gameWinner = checkGameWinner(game);
   if(gameWinner) {
     game.gameOver = true;

@@ -532,6 +532,7 @@ function broadcastGameState(code) {
         currentPlayerIndex: gameState.currentPlayerIndex,
         turnOrder: gameState.turnOrder,
         currentPlay: gameState.currentPlay,
+        lastPlays: gameState.lastPlays,
         players: room.players.map(p => ({
           id: p.id,
           name: p.name,
