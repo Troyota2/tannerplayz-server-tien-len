@@ -424,12 +424,14 @@ io.on('connection', (socket) => {
     const result = handlePlay(code.toUpperCase(), socket.id, cards);
     if (result.error) { socket.emit('error', result.error); return; }
     broadcastGameState(code.toUpperCase());
+    triggerBotTurns(code.toUpperCase(), broadcastGameState);
   });
 
   socket.on('pass_turn', (code) => {
     const result = handlePass(code.toUpperCase(), socket.id);
     if (result.error) { socket.emit('error', result.error); return; }
     broadcastGameState(code.toUpperCase());
+    triggerBotTurns(code.toUpperCase(), broadcastGameState);
   });
 
   socket.on('disconnect', () => {
@@ -505,6 +507,7 @@ io.on('connection', (socket) => {
       hand: room.gameState ? room.gameState.players[player.id].hand : null,
       currentPlayerIndex: room.gameState ? room.gameState.currentPlayerIndex : null,
       turnOrder: room.gameState ? room.gameState.turnOrder : null,
+      currentPlay: room.gameState ? room.gameState.currentPlay : null,
       players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
     });
     io.to(code).emit('player_joined', {
@@ -533,7 +536,8 @@ function broadcastGameState(code) {
           id: p.id,
           name: p.name,
           cardCount: gameState.players[p.id].hand.length,
-          isBot: p.isBot || false
+          isBot: p.isBot || false,
+          passed: gameState.players[p.id].passed
         })),
         gameOver: gameState.gameOver,
         winner: gameState.winner ? gameState.winner.name : null
