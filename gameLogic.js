@@ -124,6 +124,7 @@ function beats(newPlay, currentPlay) {
   if(isBomb(newPlay) && !isBomb(currentPlay)) return true;
   if(isBomb(currentPlay) && !isBomb(newPlay)) return false;
   if(newType !== currentType) return false;
+  if(newType === "sequence" && newPlay.length !== currentPlay.length) return false;
   return getTopCard(newPlay).value > getTopCard(currentPlay).value;
 }
 
