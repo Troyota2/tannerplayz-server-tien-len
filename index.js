@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms } = require('./gameRoom');
+const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts } = require('./gameRoom');
 
 const app = express();
 const server = http.createServer(app);
@@ -286,6 +286,17 @@ app.get('/tien-len', (req, res) => {
 </body>
 </html>`);
 });
+
+setInterval(() => {
+  const timedOut = checkLobbyTimeouts();
+  for (const code of timedOut) {
+    const socketIds = closeRoom(code);
+    for (const sid of socketIds) {
+      io.to(sid).emit('room_closed', { reason: 'Lobby timed out due to inactivity.' });
+    }
+    logActivity(`Room ${code} closed due to inactivity`);
+  }
+}, 60 * 1000);
 
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);

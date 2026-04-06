@@ -17,7 +17,8 @@ function createRoom() {
     code,
     players: [],   // { id, name, socketId }
     gameState: null,
-    started: false
+    started: false,
+    lastActivity: Date.now()
   };
   return rooms[code];
 }
@@ -33,6 +34,7 @@ function joinRoom(code, playerName, socketId) {
     socketId
   };
   room.players.push(player);
+  room.lastActivity = Date.now();
   return { success: true, player, room };
 }
 
@@ -81,6 +83,28 @@ function getRoom(code) {
 
 function getRooms() {
   return rooms;
+}
+
+const LOBBY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+
+function closeRoom(code) {
+  const room = rooms[code];
+  if (!room) return [];
+  const socketIds = room.players.map(p => p.socketId);
+  delete rooms[code];
+  return socketIds;
+}
+
+function checkLobbyTimeouts() {
+  const now = Date.now();
+  const timedOut = [];
+  for (const code in rooms) {
+    const room = rooms[code];
+    if (!room.started && now - room.lastActivity > LOBBY_TIMEOUT_MS) {
+      timedOut.push(code);
+    }
+  }
+  return timedOut;
 }
 
 module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms };
