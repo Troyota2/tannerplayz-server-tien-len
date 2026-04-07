@@ -226,6 +226,15 @@ app.get('/tien-len', (req, res) => {
       height: 1px;
       background: rgba(128,128,128,0.2);
     }
+    .toggle-container {
+      display: flex;
+      align-items: center;
+      justify-content: center; /* ADD THIS */
+      gap: 12px;
+      margin: 20px 0;
+      font-weight: 600;
+      color: var(--text-main);
+    }
   </style>
 </head>
 <body>
@@ -269,13 +278,6 @@ app.get('/tien-len', (req, res) => {
           <span>${e.msg}</span>
         </div>`).join('') : '<p class="empty">No recent activity</p>'}
     </div>
-  </div>
-
-  <div class="toggle-container">
-    <span>Dark Mode</span>
-    <button id="themeToggleBtn" aria-label="Toggle dark mode">
-      <span class="switch-handle"></span>
-    </button>
   </div>
 </div>
 
