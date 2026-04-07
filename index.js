@@ -25,8 +25,9 @@ app.get('/tien-len', (req, res) => {
     players: r.players.length,
     started: r.started
   }));
-
-  const totalPlayers = io.engine.clientsCount;
+  const totalPlayers = Object.values(rooms).reduce((sum, r) => 
+    sum + r.players.filter(p => !p.isBot).length, 0
+  );
   const uptimeSeconds = Math.floor(process.uptime());
   const d = Math.floor(uptimeSeconds / 86400);
   const h = Math.floor((uptimeSeconds % 86400) / 3600);
@@ -524,7 +525,7 @@ function broadcastGameState(code) {
   const gameState = room.gameState;
 
   room.players.forEach(player => {
-    if (player.isBot) return; // bots don't have sockets
+    if (player.isBot) return;
     const playerSocket = io.sockets.sockets.get(player.socketId);
     if (playerSocket) {
       playerSocket.emit('game_update', {
@@ -545,6 +546,12 @@ function broadcastGameState(code) {
       });
     }
   });
+  if (gameState.gameOver) { // Close the room after 10 seconds of the game ending
+    setTimeout(() => {
+      const socketIds = closeRoom(code);
+      logActivity(`Room ${code} closed after game over`);
+    }, 10 * 1000);
+  }
 }
 
 server.listen(3000, () => {
