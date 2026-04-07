@@ -208,10 +208,24 @@ app.get('/tien-len', (req, res) => {
       margin-top: 50px;
       background-color: var(--footer-bg);
       transition: background-color 0.3s ease, color 0.3s ease;
-      font-size: 0.85rem;
+      border-radius: 16px;
     }
-    footer a { margin: 0 10px; text-decoration: none; color: blue; font-weight: bold; }
-    footer a:hover { text-decoration: underline; color: darkblue; }
+    footer a {
+      margin: 0 10px;
+      text-decoration: none;
+      color: var(--accent-blue);
+      font-weight: bold;
+    }
+    footer a:hover {
+      text-decoration: underline;
+      color: var(--accent-hover);
+    }
+    footer hr {
+      margin-bottom: 10px;
+      border: none;
+      height: 1px;
+      background: rgba(128,128,128,0.2);
+    }
   </style>
 </head>
 <body>
@@ -266,8 +280,23 @@ app.get('/tien-len', (req, res) => {
 </div>
 
 <footer>
-  <a href="https://tannerplayz.com">tannerplayz.com</a>
-  <a href="https://game.tannerplayz.com">game server</a>
+  <hr>
+  <p>Navigation:</p>
+  <nav>
+    <a href="https://tannerplayz.com">Home</a> |
+    <a href="https://tannerplayz.com/about.html">About</a> |
+    <a href="https://tannerplayz.com/games.html">Games</a> |
+    <a href="https://servers.tannerplayz.com">Servers</a>
+  </nav>
+
+  <div class="toggle-container">
+    <span>Dark Mode</span>
+    <button id="themeToggleBtn" type="button" aria-label="Toggle dark mode">
+      <div class="switch-handle"></div>
+    </button>
+  </div>
+
+  <p>&copy; 2026 TannerPlayz</p>
 </footer>
 
 <script>
