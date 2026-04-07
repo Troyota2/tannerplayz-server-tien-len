@@ -19,6 +19,12 @@ function logActivity(msg) {
 app.get('/tien-len', (req, res) => {
   res.set('Cache-Control', 'no-store');
 
+  const themeCookie = req.headers.cookie
+    ?.split('; ')
+    .find(c => c.startsWith('theme='))
+    ?.split('=')[1];
+  const theme = (themeCookie === 'dark') ? 'dark' : 'light';
+
   const rooms = getRooms();
   const roomList = Object.values(rooms).map(r => ({
     code: r.code,
@@ -37,7 +43,7 @@ app.get('/tien-len', (req, res) => {
   const recentLog = activityLog.slice(0, 15);
 
   res.send(`<!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="${theme}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
