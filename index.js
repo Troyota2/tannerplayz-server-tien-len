@@ -287,28 +287,28 @@ app.get('/tien-len', (req, res) => {
         </div>`).join('') : '<p class="empty">No recent activity</p>'}
     </div>
   </div>
+
+  <footer>
+    <hr>
+    <p>Navigation:</p>
+    <nav>
+      <a href="https://tannerplayz.com">Home</a> |
+      <a href="https://tannerplayz.com/about.html">About</a> |
+      <a href="https://tannerplayz.com/games.html">Games</a> |
+      <a href="https://servers.tannerplayz.com">Servers</a>
+    </nav>
+    <p style="margin-top: 10px; font-size: 14px;">Enjoying the games? <a href="https://ko-fi.com/tannerplayz" target="_blank">Support the server on Ko-fi ☕</a></p>
+
+    <div class="toggle-container">
+      <span>Dark Mode</span>
+      <button id="themeToggleBtn" type="button" aria-label="Toggle dark mode">
+        <div class="switch-handle"></div>
+      </button>
+    </div>
+
+    <p>&copy; 2026 TannerPlayz</p>
+  </footer>
 </div>
-
-<footer>
-  <hr>
-  <p>Navigation:</p>
-  <nav>
-    <a href="https://tannerplayz.com">Home</a> |
-    <a href="https://tannerplayz.com/about.html">About</a> |
-    <a href="https://tannerplayz.com/games.html">Games</a> |
-    <a href="https://servers.tannerplayz.com">Servers</a>
-  </nav>
-  <p style="margin-top: 10px; font-size: 14px;">Enjoying the games? <a href="https://ko-fi.com/tannerplayz" target="_blank">Support the server on Ko-fi ☕</a></p>
-
-  <div class="toggle-container">
-    <span>Dark Mode</span>
-    <button id="themeToggleBtn" type="button" aria-label="Toggle dark mode">
-      <div class="switch-handle"></div>
-    </button>
-  </div>
-
-  <p>&copy; 2026 TannerPlayz</p>
-</footer>
 
 <script src="https://tannerplayz.com/theme.js"></script>
 
