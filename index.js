@@ -19,12 +19,6 @@ function logActivity(msg) {
 app.get('/tien-len', (req, res) => {
   res.set('Cache-Control', 'no-store');
 
-  const themeCookie = req.headers.cookie
-    ?.split('; ')
-    .find(c => c.startsWith('theme='))
-    ?.split('=')[1];
-  const theme = (themeCookie === 'dark') ? 'dark' : 'light';
-
   const rooms = getRooms();
   const roomList = Object.values(rooms).map(r => ({
     code: r.code,
@@ -50,54 +44,18 @@ app.get('/tien-len', (req, res) => {
   <title>TannerPlayz · Server Status</title>
   <link rel="icon" type="image/png" href="https://tannerplayz.com/tannerplayz-logo.png">
   <link rel="apple-touch-icon" href="https://tannerplayz.com/tannerplayz-logo.png">
+  <script src="https://tannerplayz.com/theme.js"></script>
+  <link rel="stylesheet" href="https://tannerplayz.com/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-main: #ffffff;
-      --text-main: #374151;
-      --text-heading: #111827;
-      --footer-bg: #f1f1f1;
-      --accent-blue: #4f46e5;
-      --accent-hover: #4338ca;
       --card-bg: #f9fafb;
       --card-border: #e5e7eb;
     }
     [data-theme="dark"] {
-      --bg-main: #111827;
-      --text-main: #d1d5db;
-      --text-heading: #f9fafb;
-      --footer-bg: #1f2937;
-      --accent-blue: #6366f1;
-      --accent-hover: #818cf8;
       --card-bg: #1f2937;
       --card-border: #374151;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Inter', sans-serif;
-      font-feature-settings: 'cv11', 'ss01';
-      background-color: var(--bg-main);
-      color: var(--text-main);
-      line-height: 1.6;
-      transition: background-color 0.3s ease, color 0.3s ease;
-    }
-    .content-wrapper { max-width: 700px; margin: 0 auto; padding: 2rem; }
-    h1 {
-      font-size: 3rem;
-      font-weight: 800;
-      line-height: 1.1;
-      margin-bottom: 0.5rem;
-      letter-spacing: -0.02em;
-      color: var(--text-heading);
-    }
-    h2 {
-      font-size: 1.4rem;
-      font-weight: 700;
-      letter-spacing: -0.022em;
-      color: var(--text-heading);
-      margin-bottom: 0.75rem;
-      margin-top: 2rem;
     }
     .subtitle {
       font-size: 18px;
@@ -180,69 +138,6 @@ app.get('/tien-len', (req, res) => {
     .row-right { margin-left: auto; font-size: 0.8rem; opacity: 0.6; }
     .log-time { font-family: monospace; font-size: 0.72rem; opacity: 0.5; white-space: nowrap; }
     .empty { font-size: 0.85rem; opacity: 0.5; padding: 0.5rem 0; }
-    .toggle-container {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 1.5rem 0 0;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-    #themeToggleBtn {
-      position: relative;
-      width: 48px;
-      height: 24px;
-      background-color: #d1d5db;
-      border: none;
-      border-radius: 50px;
-      cursor: pointer;
-      transition: background-color 0.3s ease;
-      padding: 0;
-    }
-    [data-theme="dark"] #themeToggleBtn { background-color: var(--accent-blue); }
-    .switch-handle {
-      position: absolute;
-      top: 3px; left: 3px;
-      width: 18px; height: 18px;
-      background-color: white;
-      border-radius: 50%;
-      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-    }
-    [data-theme="dark"] .switch-handle { transform: translateX(24px); }
-    footer {
-      text-align: center;
-      padding: 20px;
-      margin-top: 50px;
-      background-color: var(--footer-bg);
-      transition: background-color 0.3s ease, color 0.3s ease;
-      border-radius: 16px;
-    }
-    footer a {
-      margin: 0 10px;
-      text-decoration: none;
-      color: var(--accent-blue);
-      font-weight: bold;
-    }
-    footer a:hover {
-      text-decoration: underline;
-      color: var(--accent-hover);
-    }
-    footer hr {
-      margin-bottom: 10px;
-      border: none;
-      height: 1px;
-      background: rgba(128,128,128,0.2);
-    }
-    .toggle-container {
-      display: flex;
-      align-items: center;
-      justify-content: center; /* ADD THIS */
-      gap: 12px;
-      margin: 20px 0;
-      font-weight: 600;
-      color: var(--text-main);
-    }
   </style>
 </head>
 <body>
@@ -298,20 +193,15 @@ app.get('/tien-len', (req, res) => {
       <a href="https://servers.tannerplayz.com">Servers</a>
     </nav>
     <p style="margin-top: 10px; font-size: 14px;">Enjoying the games? <a href="https://ko-fi.com/tannerplayz" target="_blank">Support the server on Ko-fi ☕</a></p>
-
     <div class="toggle-container">
       <span>Dark Mode</span>
       <button id="themeToggleBtn" type="button" aria-label="Toggle dark mode">
         <div class="switch-handle"></div>
       </button>
     </div>
-
     <p>&copy; 2026 TannerPlayz</p>
   </footer>
 </div>
-
-<script src="https://tannerplayz.com/theme.js"></script>
-
 </body>
 </html>`);
 });
