@@ -298,6 +298,7 @@ app.get('/tien-len', (req, res) => {
     <a href="https://tannerplayz.com/games.html">Games</a> |
     <a href="https://servers.tannerplayz.com">Servers</a>
   </nav>
+  <p style="margin-top: 10px; font-size: 14px;">Enjoying the games? <a href="https://ko-fi.com/tannerplayz" target="_blank">Support the server on Ko-fi ☕</a></p>
 
   <div class="toggle-container">
     <span>Dark Mode</span>
