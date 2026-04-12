@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns } = require('./gameRoom');
+const { isBomb } = require('./gameLogic');
 
 const app = express();
 const server = http.createServer(app);
@@ -419,14 +420,19 @@ io.on('connection', (socket) => {
     }
 
     socket.join(code);
+
+    const gs = room.gameState;
+    const currentPlay = gs ? gs.currentPlay : null;
     socket.emit('reconnect_success', {
       code,
       playerId: player.id,
       hostId: room.hostId,
-      hand: room.gameState ? room.gameState.players[player.id].hand : null,
-      currentPlayerIndex: room.gameState ? room.gameState.currentPlayerIndex : null,
-      turnOrder: room.gameState ? room.gameState.turnOrder : null,
-      currentPlay: room.gameState ? room.gameState.currentPlay : null,
+      hand: gs ? gs.players[player.id].hand : null,
+      currentPlayerIndex: gs ? gs.currentPlayerIndex : null,
+      turnOrder: gs ? gs.turnOrder : null,
+      currentPlay,
+      lastSetWinnerId: gs ? gs.lastSetWinnerId : null,
+      currentPlayIsBomb: currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false,
       players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
     });
     io.to(code).emit('player_joined', {
@@ -442,6 +448,9 @@ function broadcastGameState(code) {
   if (!room || !room.gameState) return;
   const gameState = room.gameState;
 
+  const currentPlay = gameState.currentPlay;
+  const currentPlayIsBomb = currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false;
+
   room.players.forEach(player => {
     if (player.isBot) return;
     const playerSocket = io.sockets.sockets.get(player.socketId);
@@ -450,8 +459,10 @@ function broadcastGameState(code) {
         hand: gameState.players[player.id].hand,
         currentPlayerIndex: gameState.currentPlayerIndex,
         turnOrder: gameState.turnOrder,
-        currentPlay: gameState.currentPlay,
+        currentPlay,
+        currentPlayIsBomb,
         lastPlays: gameState.lastPlays,
+        lastSetWinnerId: gameState.lastSetWinnerId,
         players: room.players.map(p => ({
           id: p.id,
           name: p.name,
@@ -460,7 +471,7 @@ function broadcastGameState(code) {
           passed: gameState.players[p.id].passed
         })),
         gameOver: gameState.gameOver,
-        winner: gameState.winner ? gameState.winner.name : null
+        winner: gameState.winner ? { name: gameState.winner.name, id: gameState.winner.id } : null
       });
     }
   });

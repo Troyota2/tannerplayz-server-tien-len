@@ -66,6 +66,7 @@ function initializeGameState(playerNames) {
     lastPlayerIndex: 0,
     currentPlay: null,
     lastPlays: {},
+    lastSetWinnerId: null,
     activePlayerCount: 4,
     gameOver: false,
     winner: null
@@ -159,6 +160,7 @@ function playTurn(game, cards) {
     game.activePlayerCount--;
     if(game.activePlayerCount === 1) {
       const setWinner = getSetWinner(game);
+      game.lastSetWinnerId = setWinner.id;
       resetSet(game, setWinner);
     } else {
       nextPlayer(game);
@@ -176,10 +178,11 @@ function playTurn(game, cards) {
   if(gameWinner) {
     game.gameOver = true;
     game.winner = gameWinner;
+    game.lastSetWinnerId = gameWinner.id;
     return true;
   }
   nextPlayer(game);
   return true;
 }
 
-module.exports = { initializeGameState, playTurn, getPlayType, beats };
+module.exports = { initializeGameState, playTurn, getPlayType, beats, isBomb };
