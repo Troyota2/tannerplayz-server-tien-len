@@ -139,12 +139,22 @@ app.get('/tien-len', (req, res) => {
     .row-right { margin-left: auto; font-size: 0.8rem; opacity: 0.6; }
     .log-time { font-family: monospace; font-size: 0.72rem; opacity: 0.5; white-space: nowrap; }
     .empty { font-size: 0.85rem; opacity: 0.5; padding: 0.5rem 0; }
+
+    @keyframes rainbow-border {
+      0%   { border-color: #ff0000; box-shadow: 0 0 8px #ff000099; }
+      17%  { border-color: #ff8800; box-shadow: 0 0 8px #ff880099; }
+      33%  { border-color: #ffee00; box-shadow: 0 0 8px #ffee0099; }
+      50%  { border-color: #00cc44; box-shadow: 0 0 8px #00cc4499; }
+      67%  { border-color: #0088ff; box-shadow: 0 0 8px #0088ff99; }
+      83%  { border-color: #9900ff; box-shadow: 0 0 8px #9900ff99; }
+    }
   </style>
 </head>
 <body>
 <div class="content-wrapper">
   <h1>Server Status <span style="font-size:1rem;font-weight:700;background:var(--accent-blue);color:#fff;padding:0.25rem 0.75rem;border-radius:999px;vertical-align:middle;letter-spacing:0.01em">Tien Len</span></h1>
   <p class="subtitle">TannerPlayz is online and accepting connections.</p>
+  <button onclick="location.reload()" style="margin-bottom:1.5rem;padding:8px 18px;background:var(--accent-blue);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;">🔄 Refresh</button>
 
   <div class="stats-grid">
     <div class="stat-card">
@@ -182,6 +192,14 @@ app.get('/tien-len', (req, res) => {
           <span>${e.msg}</span>
         </div>`).join('') : '<p class="empty">No recent activity</p>'}
     </div>
+  </div>
+
+  <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <div>
+      <p style="margin:0;font-weight:600;font-size:14px;color:var(--text-heading);">Enjoying TannerPlayz?</p>
+      <p style="margin:4px 0 0;font-size:13px;color:var(--text-main);">Servers costs money to run — every donation helps!</p>
+    </div>
+    <a href="https://ko-fi.com/tannerplayz" target="_blank" class="kofi-rainbow" style="display:inline-block;padding:8px 18px;border-radius:10px;border:2px solid;font-size:13px;font-weight:600;color:var(--text-heading);text-decoration:none;animation:rainbow-border 2s linear infinite;white-space:nowrap;">Support on Ko-fi ☕</a>
   </div>
 
   <footer>
@@ -307,7 +325,8 @@ io.on('connection', (socket) => {
             id: p.id,
             name: p.name,
             cardCount: result.gameState.players[p.id].hand.length,
-            isBot: p.isBot || false
+            isBot: p.isBot || false,
+            passed: false
           }))
         });
       }
