@@ -432,6 +432,7 @@ io.on('connection', (socket) => {
       turnOrder: gs ? gs.turnOrder : null,
       currentPlay,
       lastSetWinnerId: gs ? gs.lastSetWinnerId : null,
+      lastPlays: gs ? gs.lastPlays : {},
       currentPlayIsBomb: currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false,
       players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
     });
