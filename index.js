@@ -332,7 +332,8 @@ io.on('connection', (socket) => {
             id: p.id,
             name: p.name,
             cardCount: result.gameState.players[p.id].hand.length,
-            isBot: p.isBot || false
+            isBot: p.isBot || false,
+            passed: false
           }))
         });
       }
