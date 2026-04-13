@@ -185,4 +185,10 @@ function playTurn(game, cards) {
   return true;
 }
 
-module.exports = { initializeGameState, playTurn, getPlayType, beats, isBomb };
+function validatePlay(game, cards) {
+  if(getPlayType(cards) === null) return "Not a valid combination";
+  if(game.currentPlay !== null && !beats(cards, game.currentPlay)) return "Play does not beat current play";
+  return null;
+}
+
+module.exports = { initializeGameState, playTurn, getPlayType, beats, isBomb, validatePlay };

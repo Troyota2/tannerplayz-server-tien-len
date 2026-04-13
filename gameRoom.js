@@ -1,4 +1,4 @@
-const { initializeGameState, playTurn } = require('./gameLogic');
+const { initializeGameState, playTurn, validatePlay } = require('./gameLogic');
 const { getBotPlay, getRandomBotName } = require('./botLogic');
 
 
@@ -21,7 +21,8 @@ function createRoom() {
     gameState: null,
     started: false,
     lastActivity: Date.now(),
-    hostId: null
+    hostId: null,
+    lastSetWinnerId: null
   };
   return rooms[code];
 }
@@ -60,6 +61,10 @@ function handlePlay(code, socketId, cards) {
   const player = room.players.find(p => p.socketId === socketId);
   if (!player) return { error: 'Player not found' };
   if (room.gameState.turnOrder[room.gameState.currentPlayerIndex] !== player.id) return { error: 'Not your turn' };
+  if (cards !== null) {
+    const validationError = validatePlay(room.gameState, cards);
+    if (validationError) return { error: validationError };
+  }
   const success = playTurn(room.gameState, cards);
   if (!success) return { error: 'Invalid play' };
   return { success: true, gameState: room.gameState };
