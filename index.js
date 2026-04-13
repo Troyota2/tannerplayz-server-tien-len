@@ -147,6 +147,7 @@ app.get('/tien-len', (req, res) => {
       50%  { border-color: #00cc44; box-shadow: 0 0 8px #00cc4499; }
       67%  { border-color: #0088ff; box-shadow: 0 0 8px #0088ff99; }
       83%  { border-color: #9900ff; box-shadow: 0 0 8px #9900ff99; }
+      100% { border-color: #ff0000; box-shadow: 0 0 8px #ff000099; }
     }
   </style>
 </head>
