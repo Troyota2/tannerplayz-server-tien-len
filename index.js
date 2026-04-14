@@ -253,6 +253,7 @@ io.on('connection', (socket) => {
     const result = joinRoom(code.toUpperCase(), playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(result.room.code);
+    socket.emit('join_ack', { code: result.room.code, player: result.player });
     io.to(result.room.code).emit('player_joined', {
       players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       newPlayer: result.player.name,
