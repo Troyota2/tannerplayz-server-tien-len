@@ -90,20 +90,37 @@ function isSequence(cards) {
 
 function isFourOfAKind(cards) { return cards.length === 4 && cards.every(c => c.rank === cards[0].rank); }
 
-function isThreeConsecutivePairs(cards) {
-  if (cards.length !== 6) return false;
+function isConsecutivePairs(cards) {
+  if (cards.length < 6 || cards.length % 2 !== 0) return false;
   const sorted = [...cards].sort((a, b) => a.value - b.value);
   for (let i = 0; i < sorted.length; i += 2)
     if (sorted[i].rank !== sorted[i + 1].rank) return false;
-  const pairRanks = [sorted[0].rank, sorted[2].rank, sorted[4].rank];
+  const pairRanks = [];
+  for (let i = 0; i < sorted.length; i += 2) pairRanks.push(sorted[i].rank);
   for (let i = 1; i < pairRanks.length; i++) {
-    const rankDiff = RANKS.indexOf(pairRanks[i]) - RANKS.indexOf(pairRanks[i - 1]);
-    if (rankDiff !== 1) return false;
+    if (RANKS.indexOf(pairRanks[i]) - RANKS.indexOf(pairRanks[i - 1]) !== 1) return false;
   }
   return true;
 }
 
-function isBomb(cards) { return isFourOfAKind(cards) || isThreeConsecutivePairs(cards); }
+function isThreeConsecutivePairs(cards) {
+  return cards.length === 6 && isConsecutivePairs(cards);
+}
+
+function isFourPlusConsecutivePairs(cards) {
+  return cards.length >= 8 && isConsecutivePairs(cards);
+}
+
+function isBomb(cards) {
+  return isFourOfAKind(cards) || isThreeConsecutivePairs(cards) || isFourPlusConsecutivePairs(cards);
+}
+
+function getBombTier(cards) {
+  if (isFourPlusConsecutivePairs(cards)) return 3;
+  if (isFourOfAKind(cards)) return 2;
+  if (isThreeConsecutivePairs(cards)) return 1;
+  return 0;
+}
 
 function getPlayType(cards) {
   if (isSingle(cards)) return "single";
@@ -112,6 +129,7 @@ function getPlayType(cards) {
   if (isSequence(cards)) return "sequence";
   if (isFourOfAKind(cards)) return "four-of-a-kind";
   if (isThreeConsecutivePairs(cards)) return "three-consecutive-pairs";
+  if (isFourPlusConsecutivePairs(cards)) return "four-plus-consecutive-pairs";
   return null;
 }
 
@@ -122,12 +140,45 @@ function getTopCard(cards) {
 function beats(newPlay, currentPlay) {
   const newType = getPlayType(newPlay);
   const currentType = getPlayType(currentPlay);
-  if(newType === null) return false;
-  if(isBomb(newPlay) && !isBomb(currentPlay)) return true;
-  if(isBomb(currentPlay) && !isBomb(newPlay)) return false;
-  if(newType !== currentType) return false;
-  if(newType === "sequence" && newPlay.length !== currentPlay.length) return false;
-  return getTopCard(newPlay).value > getTopCard(currentPlay).value;
+  if (newType === null) return false;
+
+  const newIsBomb = isBomb(newPlay);
+  const currentIsBomb = isBomb(currentPlay);
+
+  // Non-bomb vs non-bomb
+  if (!newIsBomb && !currentIsBomb) {
+    if (newType !== currentType) return false;
+    if (newType === "sequence" && newPlay.length !== currentPlay.length) return false;
+    return getTopCard(newPlay).value > getTopCard(currentPlay).value;
+  }
+
+  // Non-bomb cannot beat a bomb
+  if (!newIsBomb && currentIsBomb) return false;
+
+  // Bomb vs non-bomb: only valid bomb targets
+  if (newIsBomb && !currentIsBomb) {
+    const tier = getBombTier(newPlay);
+    const currentIsSingle2 = isSingle(currentPlay) && currentPlay[0].rank === '2';
+    const currentIsPair2 = isPair(currentPlay) && currentPlay[0].rank === '2';
+    const currentIsTriple2 = isTriple(currentPlay) && currentPlay[0].rank === '2';
+
+    if (tier === 1) return currentIsSingle2;                          // 3 consec pairs beats single 2
+    if (tier === 2) return currentIsSingle2 || currentIsPair2;        // 4-of-a-kind beats single/pair 2
+    if (tier === 3) return currentIsSingle2 || currentIsPair2 || currentIsTriple2; // 4+ consec beats single/pair/triple 2
+    return false;
+  }
+
+  // Bomb vs bomb: higher tier wins; same tier = higher top card wins
+  if (newIsBomb && currentIsBomb) {
+    const newTier = getBombTier(newPlay);
+    const currentTier = getBombTier(currentPlay);
+    if (newTier !== currentTier) return newTier > currentTier;
+    // Same tier: compare top card (also compare length for 4+ consec pairs — longer wins)
+    if (newTier === 3 && newPlay.length !== currentPlay.length) return newPlay.length > currentPlay.length;
+    return getTopCard(newPlay).value > getTopCard(currentPlay).value;
+  }
+
+  return false;
 }
 
 function nextPlayer(game) {
