@@ -21,10 +21,12 @@ app.get('/tien-len', (req, res) => {
   res.set('Cache-Control', 'no-store');
 
   const rooms = getRooms();
-  const roomList = Object.values(rooms).map(r => ({
-    code: r.code,
-    players: r.players.length,
-    started: r.started
+  const roomList = Object.values(rooms)
+    .filter(r => r.isPublic)
+    .map(r => ({
+      code: r.code,
+      players: r.players.length,
+      started: r.started
   }));
   const totalPlayers = Object.values(rooms).reduce((sum, r) => 
     sum + r.players.filter(p => !p.isBot).length, 0
@@ -177,7 +179,7 @@ app.get('/tien-len', (req, res) => {
     <div class="panel-body">
       ${roomList.length ? roomList.map(r => `
         <div class="row">
-          <span class="room-code">${r.code}</span>
+          <span class="room-code">${maskCode(r.code)}</span>
           <span class="badge ${r.started ? 'badge-playing' : 'badge-waiting'}">${r.started ? 'Playing' : 'Waiting'}</span>
           <span class="row-right">${r.players} / 4 players</span>
         </div>`).join('') : '<p class="empty">No active rooms</p>'}
@@ -233,20 +235,19 @@ setInterval(() => {
     for (const sid of socketIds) {
       io.to(sid).emit('room_closed', { reason: 'Lobby timed out due to inactivity.' });
     }
-    logActivity(`Room ${code} closed due to inactivity`);
+    logActivity(`Room ${maskCode(code)} closed due to inactivity`);
   }
 }, 60 * 1000);
 
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
-
-  socket.on('create_room', ({ playerName, token }) => {
-    const room = createRoom(isPublic || false);
+  socket.on('create_room', ({ playerName, token, isPublic }) => {
+    const room = createRoom(!!isPublic);
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(room.code);
     socket.emit('room_created', { code: room.code, player: result.player });
-    logActivity(`Room ${room.code} created by ${playerName}`);
+    logActivity(`Room ${maskCode(room.code)} created by ${playerName}`);
   });
   socket.on('join_room', ({ code, playerName, token }) => {
     const result = joinRoom(code.toUpperCase(), playerName, socket.id, token);
@@ -257,26 +258,36 @@ io.on('connection', (socket) => {
       newPlayer: result.player.name,
       hostId: result.room.hostId
     });
-    logActivity(`${playerName} joined room ${code.toUpperCase()}`);
+    logActivity(`${playerName} joined room ${maskCode(code.toUpperCase())}`);
   });
-
   socket.on('find_match', ({ playerName, token }) => {
-    const publicRoom = findPublicRoom();
-    if (!publicRoom) {
-      socket.emit('find_match_result', { found: false });
-      return;
-    }
-    const result = joinRoom(publicRoom.code, playerName, socket.id, token);
-    if (result.error) { socket.emit('find_match_result', { found: false }); return; }
-    socket.join(publicRoom.code);
-    io.to(publicRoom.code).emit('player_joined', {
-      players: publicRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
-      newPlayer: result.player.name,
-      hostId: publicRoom.hostId
-    });
-    socket.emit('find_match_result', { found: true, code: publicRoom.code, player: result.player });
-    logActivity(`${playerName} found match in room ${publicRoom.code}`);
+  let publicRoom = findPublicRoom();
+  if (!publicRoom) {
+    publicRoom = createRoom(true);
+  }
+  const result = joinRoom(publicRoom.code, playerName, socket.id, token);
+  if (result.error) {
+    socket.emit('find_match_result', { found: false });
+    return;
+  }
+  socket.join(publicRoom.code);
+  io.to(publicRoom.code).emit('player_joined', {
+    players: publicRoom.players.map(p => ({
+      id: p.id,
+      name: p.name,
+      status: p.status,
+      isBot: p.isBot || false
+    })),
+    newPlayer: result.player.name,
+    hostId: publicRoom.hostId
   });
+  socket.emit('find_match_result', {
+    found: true,
+    code: publicRoom.code,
+    player: result.player
+  });
+  logActivity(`${playerName} joined public matchmaking`);
+});
 
   socket.on('leave_lobby', (code) => {
     const result = removePlayer(socket.id);
@@ -286,7 +297,7 @@ io.on('connection', (socket) => {
       players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: result.room.hostId
     });
-    logActivity(`${result.player.name} left room ${code}`);
+    logActivity(`${result.player.name} left room ${maskCode(code)}`);
   });
 
   socket.on('kick_player', ({ code, targetPlayerId }) => {
@@ -303,7 +314,7 @@ io.on('connection', (socket) => {
       players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: room.hostId
     });
-    logActivity(`${result.player.name} was kicked from room ${code}`);
+    logActivity(`${result.player.name} was kicked from room ${maskCode(code)}`);
   });
 
   socket.on('promote_host', ({ code, targetPlayerId }) => {
@@ -317,7 +328,7 @@ io.on('connection', (socket) => {
       players: result.room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: result.room.hostId
     });
-    logActivity(`${requester.name} promoted ${result.player.name} to host in room ${code}`);
+    logActivity(`${requester.name} promoted ${result.player.name} to host in room ${maskCode(code)}`);
   });
 
   socket.on('fill_and_start', (code) => {
@@ -352,7 +363,7 @@ io.on('connection', (socket) => {
     });
 
     triggerBotTurns(code, broadcastGameState);
-    logActivity(`${requester.name} filled ${emptySlots} bot(s) and started room ${code}`);
+    logActivity(`${requester.name} filled ${emptySlots} bot(s) and started room ${maskCode(code)}`);
   });
 
   socket.on('start_game', (code) => {
@@ -401,7 +412,7 @@ io.on('connection', (socket) => {
         players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
         hostId: room.hostId
       });
-      logActivity(`${player.name} disconnected from room ${code}`);
+      logActivity(`${player.name} disconnected from room ${maskCode(code)}`);
 
       setTimeout(() => {
         const currentRoom = getRoom(code);
@@ -422,7 +433,7 @@ io.on('connection', (socket) => {
             players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
             hostId: currentRoom.hostId
           });
-          logActivity(`${player.name} removed from lobby ${code} after disconnect`);
+          logActivity(`${player.name} removed from lobby ${maskCode(code)} after disconnect`);
           return;
         }
         // In-game: replace with a bot if they don't reconnect in time
@@ -440,7 +451,7 @@ io.on('connection', (socket) => {
           originalName: player.name,
           botName: result.player.name
         });
-        logActivity(`${player.name} replaced by bot ${result.player.name} in room ${code}`);
+        logActivity(`${player.name} replaced by bot ${result.player.name} in room ${maskCode(code)}`);
 
         // If it's now the bot's turn, kick off bot turns
         triggerBotTurns(code, broadcastGameState);
@@ -479,7 +490,7 @@ io.on('connection', (socket) => {
       players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: room.hostId
     });
-    logActivity(`${player.name} reconnected to room ${code}`);
+    logActivity(`${player.name} reconnected to ${maskCode(code)}`);
   });
 });
 
@@ -518,9 +529,13 @@ function broadcastGameState(code) {
   if (gameState.gameOver) { // Close the room after 10 seconds of the game ending
     setTimeout(() => {
       const socketIds = closeRoom(code);
-      logActivity(`Room ${code} closed after game over`);
+      logActivity(`Room ${maskCode(code)} closed after game over`);
     }, 10 * 1000);
   }
+}
+
+function maskCode(code) {
+  return code.slice(0, 2) + "**";
 }
 
 server.listen(3001, () => {

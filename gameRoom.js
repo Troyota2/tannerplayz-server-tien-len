@@ -12,19 +12,21 @@ function generateRoomCode() {
   return code;
 }
 
-function createRoom() {
+function createRoom(isPublic = false) {
   let code = generateRoomCode();
-  while (rooms[code]) code = generateRoomCode(); // Ensure unique code
+  while (rooms[code]) code = generateRoomCode();
+
   rooms[code] = {
     code,
-    players: [],   // { id, name, socketId }
+    players: [],
     gameState: null,
     started: false,
     lastActivity: Date.now(),
     hostId: null,
     lastSetWinnerId: null,
-    isPublic,
+    isPublic: isPublic
   };
+
   return rooms[code];
 }
 
