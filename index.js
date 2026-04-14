@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns } = require('./gameRoom');
+const { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns } = require('./gameRoom');
 const { isBomb } = require('./gameLogic');
 
 const app = express();
@@ -241,7 +241,7 @@ io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
 
   socket.on('create_room', ({ playerName, token }) => {
-    const room = createRoom();
+    const room = createRoom(isPublic || false);
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(room.code);
@@ -258,6 +258,24 @@ io.on('connection', (socket) => {
       hostId: result.room.hostId
     });
     logActivity(`${playerName} joined room ${code.toUpperCase()}`);
+  });
+
+  socket.on('find_match', ({ playerName, token }) => {
+    const publicRoom = findPublicRoom();
+    if (!publicRoom) {
+      socket.emit('find_match_result', { found: false });
+      return;
+    }
+    const result = joinRoom(publicRoom.code, playerName, socket.id, token);
+    if (result.error) { socket.emit('find_match_result', { found: false }); return; }
+    socket.join(publicRoom.code);
+    io.to(publicRoom.code).emit('player_joined', {
+      players: publicRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
+      newPlayer: result.player.name,
+      hostId: publicRoom.hostId
+    });
+    socket.emit('find_match_result', { found: true, code: publicRoom.code, player: result.player });
+    logActivity(`${playerName} found match in room ${publicRoom.code}`);
   });
 
   socket.on('leave_lobby', (code) => {

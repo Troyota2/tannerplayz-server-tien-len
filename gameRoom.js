@@ -22,7 +22,8 @@ function createRoom() {
     started: false,
     lastActivity: Date.now(),
     hostId: null,
-    lastSetWinnerId: null
+    lastSetWinnerId: null,
+    isPublic,
   };
   return rooms[code];
 }
@@ -43,6 +44,12 @@ function joinRoom(code, playerName, socketId, token = null) {
   if (room.players.length === 1) room.hostId = player.id;
   room.lastActivity = Date.now();
   return { success: true, player, room };
+}
+
+function findPublicRoom() {
+  return Object.values(rooms).find(r =>
+    r.isPublic && !r.started && r.players.length < 4
+  ) || null;
 }
 
 function startGame(code) {
@@ -267,4 +274,4 @@ function triggerBotTurns(code, onStateUpdate) {
   }, 1200); // 1.2 second delay between bot turns
 }
 
-module.exports = { createRoom, joinRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns };
+module.exports = { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns };
