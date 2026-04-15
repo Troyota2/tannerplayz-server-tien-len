@@ -151,6 +151,166 @@ app.get('/tien-len', (req, res) => {
       83%  { border-color: #9900ff; box-shadow: 0 0 8px #9900ff99; }
       100% { border-color: #ff0000; box-shadow: 0 0 8px #ff000099; }
     }
+
+    .games-hero {
+      margin: 2.5rem 0 2rem;
+    }
+
+    .games-hero h1 {
+      margin-bottom: 0.4rem;
+    }
+
+    .games-hero p {
+      font-size: 16px;
+      color: var(--text-main);
+      opacity: 0.7;
+      margin: 0;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-blue);
+      margin-bottom: 12px;
+      margin-top: 2.5rem;
+    }
+
+    .game-card {
+      border: 1px solid rgba(128,128,128,0.15);
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin-bottom: 12px;
+      background: var(--footer-bg);
+      transition: border-color 0.2s, transform 0.2s;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .game-card:hover {
+      border-color: rgba(79, 70, 229, 0.35);
+      transform: translateY(-2px);
+    }
+
+    .game-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .game-card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-heading);
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .game-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+
+    .badge-live {
+      background: rgba(16, 185, 129, 0.12);
+      color: #059669;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .badge-external {
+      background: rgba(128,128,128,0.1);
+      color: var(--text-main);
+      border: 1px solid rgba(128,128,128,0.2);
+    }
+
+    [data-theme="dark"] .badge-live {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+    }
+
+    .game-description {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-main);
+      margin: 0;
+    }
+
+    .game-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .game-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 99px;
+      background: rgba(79, 70, 229, 0.08);
+      color: var(--accent-blue);
+      border: 1px solid rgba(79, 70, 229, 0.15);
+    }
+
+    .game-card-footer {
+      margin-top: 4px;
+    }
+
+    .game-card-footer .link {
+      font-size: 14px;
+      padding: 9px 22px;
+    }
+
+    .controls-list {
+      font-size: 13px;
+      color: var(--text-main);
+      line-height: 1.9;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .controls-list li::before {
+      content: "→ ";
+      color: var(--accent-blue);
+      font-weight: 700;
+    }
+
+    .controls-toggle {
+      background: none;
+      border: none;
+      font-size: 13px;
+      color: var(--accent-blue);
+      cursor: pointer;
+      padding: 0;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .controls-toggle:hover {
+      text-decoration: underline;
+    }
+
+    .controls-panel {
+      display: none;
+      margin-top: 8px;
+      padding: 12px 14px;
+      background: rgba(128,128,128,0.06);
+      border-radius: 10px;
+    }
+
+    .controls-panel.open {
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -198,14 +358,30 @@ app.get('/tien-len', (req, res) => {
     </div>
   </div>
 
-  <a class="link" href="https://tannerplayz.com/tien-len" style="margin-bottom:1.5rem;display:inline-block;">Play Tien Len</a>
-
   <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
     <div>
       <p style="margin:0;font-weight:600;font-size:14px;color:var(--text-heading);">Enjoying TannerPlayz?</p>
       <p style="margin:4px 0 0;font-size:13px;color:var(--text-main);">Servers costs money to run — every donation helps!</p>
     </div>
     <a href="https://ko-fi.com/tannerplayz" target="_blank" class="kofi-rainbow" style="display:inline-block;padding:8px 18px;border-radius:10px;border:2px solid;font-size:13px;font-weight:600;color:var(--text-heading);text-decoration:none;animation:rainbow-border 2s linear infinite;white-space:nowrap;">Support on Ko-fi ☕</a>
+  </div>
+
+  <div class="game-card">
+    <div class="game-card-header">
+      <span class="game-card-title">Tiến Lên</span>
+      <span class="game-badge badge-live">Multiplayer</span>
+    </div>
+    <p class="game-description">
+      Vietnam's national card game — four players race to empty their hand by playing stronger combinations than the last. Fast, strategic, and surprisingly deep once you know the bombs.
+    </p>
+    <div class="game-tags">
+      <span class="game-tag">4 Players</span>
+      <span class="game-tag">Card Game</span>
+      <span class="game-tag">Bot Support</span>
+    </div>
+    <div class="game-card-footer">
+      <a class="link" href="https://tannerplayz.com/tien-len/">Play now</a>
+    </div>
   </div>
 
   <footer>
