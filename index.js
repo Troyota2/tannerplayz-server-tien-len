@@ -156,6 +156,7 @@ app.get('/tien-len', (req, res) => {
 <body>
 <div class="content-wrapper">
   <h1>Server Status <span style="font-size:1rem;font-weight:700;background:var(--accent-blue);color:#fff;padding:0.25rem 0.75rem;border-radius:999px;vertical-align:middle;letter-spacing:0.01em">Tien Len</span></h1>
+  <a class="link" href="https://servers.tannerplayz.com" style="margin-bottom:1.5rem;display:inline-block;">Back to Servers</a>
   <p class="subtitle">TannerPlayz is online and accepting connections.</p>
   <button onclick="location.reload()" style="margin-bottom:1.5rem;padding:8px 18px;background:var(--accent-blue);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;">Refresh</button>
 
