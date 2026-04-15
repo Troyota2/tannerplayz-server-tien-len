@@ -285,7 +285,8 @@ io.on('connection', (socket) => {
   socket.emit('find_match_result', {
     found: true,
     code: publicRoom.code,
-    player: result.player
+    player: result.player,
+    hostId: publicRoom.hostId
   });
   logActivity(`${playerName} joined public matchmaking`);
 });
