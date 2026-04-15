@@ -23,6 +23,9 @@ const BOT_NAMES = [
     "Stephen",
     "Troyota_suckz",
     "Xxil1kebOardg&mesxX",
+    "HackerMan7",
+    "SuperRedHero",
+    "Gwimbly",
 ];
 
 function getRandomBotName(usedNames = []) {
