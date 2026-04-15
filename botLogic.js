@@ -4,32 +4,50 @@ const { getPlayType, beats } = require('./gameLogic');
 // Add more names to this array anytime — one is picked at random when a bot is created.
 // Duplicate names are avoided when multiple bots are in the same game.
 const BOT_NAMES = [
-    "TannerBot3000",
-    "RoboTran",
-    "CardSlayer9",
-    "DeepDeal",
-    "Bot Marley",
-    "HAL 52000",
-    "Shufflebot",
-    "The Dealer",
-    "Mr. Roboto",
-    "iDeal",
-    "Bobert",
-    "Rob",
-    "EricWins76",
-    "Victor Clankenstein",
-    "Wrong Bots",
-    "Steven",
-    "Stephen",
-    "Troyota_suckz",
-    "Xxil1kebOardg&mesxX",
-    "HackerMan7",
-    "SuperRedHero",
-    "Gwimbly",
+    "AcePlayer",
+    "CardMaster",
+    "LuckyDraw",
+    "QuickThinker",
+    "SilentDealer",
+    "SharpMind",
+    "BlueAce",
+    "CrimsonKing",
+    "GoldenHand",
+    "SwiftPlay",
+    "MindfulMove",
+    "ShadowPlayer",
+    "CalmStrategist",
+    "NextMove",
+    "TrueAce",
+    "HighCard",
+    "SmartShuffle",
+    "CardSense",
+    "EvenPlay",
+    "NorthStar",
+    "RiverStone",
+    "ClearMind",
+    "BrightMove",
+    "SteadyHand",
+    "GameFlow",
+    "PixelAce",
+    "NovaPlayer",
+    "EchoMind",
+    "LunarPlay",
+    "OrbitHand",
+    "ZenDealer",
+    "CloudNine",
+    "SilverStack",
+    "NeonStrategy",
+    "VertexPlay",
+    "CorePlayer",
+    "DeltaMove",
 ];
 
 function getRandomBotName(usedNames = []) {
-    const available = BOT_NAMES.filter(n => !usedNames.includes(n));
+    const lowerUsed = usedNames.map(n => n.toLowerCase());
+    const available = BOT_NAMES.filter(n =>
+        !lowerUsed.includes(n.toLowerCase())
+    );
     const pool = available.length > 0 ? available : BOT_NAMES;
     return pool[Math.floor(Math.random() * pool.length)];
 }

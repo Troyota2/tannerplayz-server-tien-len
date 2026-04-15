@@ -11,6 +11,50 @@ const io = new Server(server, {
   path: "/tien-len/socket.io"
 });
 
+// --- USERNAME VALIDATION ---
+
+const BANNED_WORDS = [
+  'fuck','shit','bitch','asshole','nigger','nigga','faggot','cunt','dick','pussy','rape','kys'
+];
+
+function normalizeName(str) {
+  return str
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, ''); // removes spaces/symbols
+}
+
+function containsBannedWord(name) {
+  const clean = normalizeName(name);
+  return BANNED_WORDS.some(word => {
+    const regex = new RegExp(word.split('').join('[^a-z0-9]*'), 'i');
+    return regex.test(name);
+  });
+}
+
+function isValidUsername(name) {
+  if (!name) return 'Please enter a username.';
+  if (name.length < 2 || name.length > 16) return 'Username must be 2–16 characters.';
+  if (!/^[a-zA-Z0-9 _-]+$/.test(name)) return 'Username contains invalid characters.';
+  if (containsBannedWord(name)) return 'Username contains inappropriate language.';
+  return null; // valid
+}
+
+function getUniqueName(baseName, players) {
+  const lowerNames = players.map(p => p.name.toLowerCase());
+  if (!lowerNames.includes(baseName.toLowerCase())) {
+    return baseName;
+  }
+  let i = 2;
+  let newName;
+  do {
+    newName = `${baseName} (${i})`;
+    i++;
+  } while (lowerNames.includes(newName.toLowerCase()));
+  return newName;
+}
+
+// --- GAME LOGIC ---
+
 const activityLog = [];
 function logActivity(msg) {
   activityLog.unshift({ time: new Date().toISOString(), msg });
@@ -421,6 +465,12 @@ setInterval(() => {
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
   socket.on('create_room', ({ playerName, token, isPublic }) => {
+    const error = isValidUsername(playerName);
+    if (error) {
+      socket.emit('error', error);
+      return;
+    }
+    playerName = getUniqueName(playerName, room.players);
     const room = createRoom(!!isPublic);
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
@@ -429,6 +479,12 @@ io.on('connection', (socket) => {
     logActivity(`Room ${maskCode(room.code)} created by ${playerName}`);
   });
   socket.on('join_room', ({ code, playerName, token }) => {
+    const error = isValidUsername(playerName);
+    if (error) {
+      socket.emit('error', error);
+      return;
+    }
+    playerName = getUniqueName(playerName, room.players);
     const result = joinRoom(code.toUpperCase(), playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(result.room.code);
@@ -441,6 +497,11 @@ io.on('connection', (socket) => {
     logActivity(`${playerName} joined room ${maskCode(code.toUpperCase())}`);
   });
   socket.on('find_match', ({ playerName, token }) => {
+  const error = isValidUsername(playerName);
+  if (error) {
+    socket.emit('error', error);
+    return;
+  }
   let publicRoom = findPublicRoom();
   if (!publicRoom) {
     socket.emit('find_match_result', { found: false });
