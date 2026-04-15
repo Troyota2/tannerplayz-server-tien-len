@@ -16,7 +16,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_KEY }}
           script: |
-            cd ~/tannerplayz-tien-len
+            cd ~/tannerplayz-server-tien-len
             git pull origin main
             npm install --production
             pm2 reload tannerplayz-tien-len --update-env
