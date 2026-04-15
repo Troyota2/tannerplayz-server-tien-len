@@ -264,7 +264,8 @@ io.on('connection', (socket) => {
   socket.on('find_match', ({ playerName, token }) => {
   let publicRoom = findPublicRoom();
   if (!publicRoom) {
-    publicRoom = createRoom(true);
+    socket.emit('find_match_result', { found: false });
+    return;
   }
   const result = joinRoom(publicRoom.code, playerName, socket.id, token);
   if (result.error) {
@@ -285,7 +286,8 @@ io.on('connection', (socket) => {
   socket.emit('find_match_result', {
     found: true,
     code: publicRoom.code,
-    player: result.player
+    player: result.player,
+    hostId: publicRoom.hostId
   });
   logActivity(`${playerName} joined public matchmaking`);
 });
