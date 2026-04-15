@@ -358,14 +358,6 @@ app.get('/tien-len', (req, res) => {
     </div>
   </div>
 
-  <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-    <div>
-      <p style="margin:0;font-weight:600;font-size:14px;color:var(--text-heading);">Enjoying TannerPlayz?</p>
-      <p style="margin:4px 0 0;font-size:13px;color:var(--text-main);">Servers costs money to run — every donation helps!</p>
-    </div>
-    <a href="https://ko-fi.com/tannerplayz" target="_blank" class="kofi-rainbow" style="display:inline-block;padding:8px 18px;border-radius:10px;border:2px solid;font-size:13px;font-weight:600;color:var(--text-heading);text-decoration:none;animation:rainbow-border 2s linear infinite;white-space:nowrap;">Support on Ko-fi ☕</a>
-  </div>
-
   <div class="game-card">
     <div class="game-card-header">
       <span class="game-card-title">Tiến Lên</span>
@@ -382,6 +374,14 @@ app.get('/tien-len', (req, res) => {
     <div class="game-card-footer">
       <a class="link" href="https://tannerplayz.com/tien-len/">Play now</a>
     </div>
+  </div>
+
+  <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <div>
+      <p style="margin:0;font-weight:600;font-size:14px;color:var(--text-heading);">Enjoying TannerPlayz?</p>
+      <p style="margin:4px 0 0;font-size:13px;color:var(--text-main);">Servers costs money to run — every donation helps!</p>
+    </div>
+    <a href="https://ko-fi.com/tannerplayz" target="_blank" class="kofi-rainbow" style="display:inline-block;padding:8px 18px;border-radius:10px;border:2px solid;font-size:13px;font-weight:600;color:var(--text-heading);text-decoration:none;animation:rainbow-border 2s linear infinite;white-space:nowrap;">Support on Ko-fi ☕</a>
   </div>
 
   <footer>
