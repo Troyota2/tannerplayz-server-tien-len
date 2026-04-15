@@ -198,6 +198,8 @@ app.get('/tien-len', (req, res) => {
     </div>
   </div>
 
+  <a class="link" href="https://tannerplayz.com/tien-len" style="margin-bottom:1.5rem;display:inline-block;">Play Tien Len</a>
+
   <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
     <div>
       <p style="margin:0;font-weight:600;font-size:14px;color:var(--text-heading);">Enjoying TannerPlayz?</p>
