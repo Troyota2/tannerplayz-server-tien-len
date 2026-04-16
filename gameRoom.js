@@ -35,13 +35,16 @@ function joinRoom(code, playerName, socketId, token = null) {
   if (!room) return { error: 'Room not found' };
   if (room.started) return { error: 'Game already started' };
   if (room.players.length >= 4) return { error: 'Room is full' };
+  const existingPlayer = room.players.find(p =>
+    token && p.reconnectToken === token
+  );
   const player = {
     id: room.players.length,
     name: playerName,
     socketId,
     status: "connected",
     reconnectToken: token,
-    assistMode: false,
+    assistMode: existingPlayer?.assistMode ?? false,
     cardCount: 0
   };
   room.players.push(player);
