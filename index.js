@@ -464,7 +464,7 @@ setInterval(() => {
 
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
-  socket.on('create_room', ({ playerName, token, isPublic, assistedMode }) => {
+  socket.on('create_room', ({ playerName, token, isPublic, assistMode }) => {
     const error = isValidUsername(playerName);
     if (error) {
       socket.emit('error', error);
@@ -476,7 +476,7 @@ io.on('connection', (socket) => {
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(room.code);
-    socket.emit('room_created', { code: room.code, player: result.player, assistedMode: room.assistedMode });
+    socket.emit('room_created', { code: room.code, player: result.player, assistMode: room.assistMode });
     logActivity(`Room ${maskCode(room.code)} created by ${playerName}`);
   });
   socket.on('join_room', ({ code, playerName, token }) => {
@@ -770,7 +770,7 @@ io.on('connection', (socket) => {
       currentPlay,
       lastSetWinnerId: gs ? gs.lastSetWinnerId : null,
       lastPlays: gs ? gs.lastPlays : {},
-      assistedMode: room.assistedMode,
+      assistMode: room.assistMode,
       currentPlayIsBomb: currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false,
       players: room.players.map(p => {
         const playerState = gs && gs.players[p.id];
