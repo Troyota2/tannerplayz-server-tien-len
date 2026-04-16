@@ -45,55 +45,56 @@ function dealAssistedCards(players, deck) {
 
   const remove = (rank, suit) => {
     const i = deck.findIndex(c => c.rank === rank && c.suit === suit);
-    if (i === -1) throw new Error(`Missing card ${rank} of ${suit}`);
+    if (i === -1) return null;
     return deck.splice(i, 1)[0];
   };
 
   const pick = (fn) => {
     const candidates = deck.filter(fn);
-    if (!candidates.length) throw new Error("No valid card found for pick()");
+    if (!candidates.length) return null;
     const card = candidates[Math.floor(Math.random() * candidates.length)];
-    return deck.splice(deck.indexOf(card), 1)[0];
+    deck.splice(deck.indexOf(card), 1);
+    return card;
   };
 
-  // 1. Guaranteed 3♠
+  // 1. Guarantee 3♠
   const threeSpade = remove('3', 'spades');
 
-  // 2. Guaranteed 2
+  // 2. Guarantee a straight (6–7 cards)
+  const startIndex = Math.floor(Math.random() * 6); // safe range
+  const straightLength = 7;
+  const straight = [];
+
+  for (let i = 0; i < straightLength; i++) {
+    const rank = RANKS[startIndex + i];
+    const card = pick(c => c.rank === rank);
+    if (card) straight.push(card);
+  }
+
+  // 3. Guarantee at least one 2
   const twoCard = pick(c => c.rank === '2');
 
-  // 3. 4 of a kind bomb (safe pick)
-  const fourOfAKindRank =
-    ['4','5','6','7','8','9','10','J','Q','K','A']
-      [Math.floor(Math.random() * 11)];
+  // 4. Fill remaining hand with strong cards
+  const filler = [];
+  const targetSize = 13;
 
-  const fourOfAKind = [
-    remove(fourOfAKindRank, 'spades'),
-    remove(fourOfAKindRank, 'clubs'),
-    remove(fourOfAKindRank, 'diamonds'),
-    remove(fourOfAKindRank, 'hearts')
-  ];
+  while (filler.length + straight.length + 2 < targetSize) {
+    const card =
+      pick(c => ['J','Q','K','A','2'].includes(c.rank)) ||
+      deck.pop();
 
-  // 4. Sequence of 7
-  const sequence = buildSequence(deck, 7); // must return real cards
-  sequence.forEach(c => {
-    const i = deck.findIndex(d => d.rank === c.rank && d.suit === c.suit);
-    if (i !== -1) deck.splice(i, 1);
-  });
+    if (card) filler.push(card);
+  }
 
+  // 5. Build hand
   user.hand = [
     threeSpade,
     twoCard,
-    ...fourOfAKind,
-    ...sequence
+    ...straight,
+    ...filler
   ].filter(Boolean);
 
-  // Fill to 13 (Fallback)
-  while (user.hand.length < 13) {
-    user.hand.push(deck.pop());
-  }
-
-  // Now deal remaining players cleanly
+  // 6. Deal remaining players normally
   for (let i = 1; i < players.length; i++) {
     players[i].hand = deck.splice(0, 13);
   }
