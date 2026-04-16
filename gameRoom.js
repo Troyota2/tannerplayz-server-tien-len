@@ -12,7 +12,7 @@ function generateRoomCode() {
   return code;
 }
 
-function createRoom(isPublic = false) {
+function createRoom(isPublic = false, assistedMode = false) {
   let code = generateRoomCode();
   while (rooms[code]) code = generateRoomCode();
 
@@ -25,7 +25,7 @@ function createRoom(isPublic = false) {
     hostId: null,
     lastSetWinnerId: null,
     isPublic: isPublic,
-    assistMode: false
+    assistMode: assistedMode
   };
 
   return rooms[code];
