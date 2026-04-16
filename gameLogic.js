@@ -40,15 +40,79 @@ function dealCards(players, deck) {
   return players;
 }
 
+function dealAssistedCards(players, deck) {
+  const user = players[0];
+
+  const remove = (card) => {
+    const i = deck.findIndex(c => c.rank === card.rank && c.suit === card.suit);
+    if (i !== -1) return deck.splice(i, 1)[0];
+    return null;
+  };
+
+  const pick = (fn) => {
+    const candidates = deck.filter(fn);
+    const card = candidates[Math.floor(Math.random() * candidates.length)];
+    return remove(card);
+  };
+
+  // 1. 3♠ (mandatory start)
+  const threeSpade = remove({ rank: '3', suit: 'spades' });
+
+  // 2. Guaranteed 2
+  const twoCard = pick(c => c.rank === '2');
+
+  // 3. Triple (pick rank 4-A excluding 2,3)
+  const tripleRank = ['4','5','6','7','8','9','10','J','Q','K','A']
+    [Math.floor(Math.random() * 11)];
+
+  const triple = [
+    remove({ rank: tripleRank, suit: 'spades' }),
+    remove({ rank: tripleRank, suit: 'clubs' }),
+    remove({ rank: tripleRank, suit: 'diamonds' })
+  ].filter(Boolean);
+
+  // 4. Sequence of 5
+  const sequence = buildSequence(deck, 5);
+  sequence.forEach(c => remove(c));
+
+  // build user hand
+  user.hand = [
+    threeSpade,
+    twoCard,
+    ...triple,
+    ...sequence
+  ];
+
+  // Fill to 13 cards
+  while (user.hand.length < 13) {
+    user.hand.push(deck.pop());
+  }
+
+  // Distribute rest normally
+  shuffleDeck(deck);
+
+  for (let i = 1; i < players.length; i++) {
+    players[i].hand = deck.splice(0, 13);
+  }
+
+  // Sort hands
+  players.forEach(p => p.hand = sortHand(p.hand));
+}
+
 function findFirstPlayer(players) {
   return players.find(player =>
     player.hand.some(card => card.rank === '3' && card.suit === "spades")
   );
 }
 
-function initializeGameState(playerNames) {
+function initializeGameState(playerNames, assistedMode = false) {
   const players = playerNames.map((name, i) => createPlayer(i, name));
-  dealCards(players, createDeck());
+  const deck = createDeck();
+  if(assistedMode) {
+    dealAssistedCards(players, deck);
+  } else {
+    dealCards(players, deck);
+  }
   const firstPlayer = findFirstPlayer(players);
 
   // Build a shuffled turn order, but always start with the player holding 3♠
@@ -69,7 +133,8 @@ function initializeGameState(playerNames) {
     lastSetWinnerId: null,
     activePlayerCount: 4,
     gameOver: false,
-    winner: null
+    winner: null,
+    assistedMode
   };
 }
 
