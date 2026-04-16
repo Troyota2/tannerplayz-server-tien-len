@@ -276,4 +276,29 @@ function triggerBotTurns(code, onStateUpdate) {
   }, 1200); // 1.2 second delay between bot turns
 }
 
-module.exports = { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns };
+function getSuggestedPlay(code, playerId) {
+  const room = rooms[code];
+  if (!room || !room.gameState) return { error: 'Game not found' };
+
+  const gs = room.gameState;
+  const playerState = gs.players[playerId];
+
+  if (!playerState) return { error: 'Player not found' };
+
+  const isPlayersTurn =
+    gs.turnOrder[gs.currentPlayerIndex] === playerId;
+
+  if (!isPlayersTurn) {
+    return { error: 'Not your turn' };
+  }
+
+  // IMPORTANT: clone hand so bot logic doesn't accidentally mutate anything
+  const handCopy = [...playerState.hand];
+  const currentPlayCopy = gs.currentPlay ? [...gs.currentPlay] : null;
+
+  const suggested = getBotPlay(handCopy, currentPlayCopy);
+
+  return { success: true, play: suggested };
+}
+
+module.exports = { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay };

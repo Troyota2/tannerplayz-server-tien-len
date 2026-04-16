@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns } = require('./gameRoom');
+const { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay } = require('./gameRoom');
 const { isBomb } = require('./gameLogic');
 
 const app = express();
@@ -663,6 +663,21 @@ io.on('connection', (socket) => {
     if (result.error) { socket.emit('error', result.error); return; }
     broadcastGameState(code.toUpperCase());
     triggerBotTurns(code.toUpperCase(), broadcastGameState);
+  });
+
+  socket.on('request_suggestion', ({ code }) => {
+    const room = getRoom(code);
+    if (!room) {
+      socket.emit('suggestion_result', { error: 'Room not found' });
+      return;
+    }
+    const player = room.players.find(p => p.socketId === socket.id);
+    if (!player) {
+      socket.emit('suggestion_result', { error: 'Player not found' });
+      return;
+    }
+    const result = getSuggestedPlay(code, player.id);
+    socket.emit('suggestion_result', result);
   });
 
   socket.on('disconnect', () => {
