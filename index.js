@@ -470,7 +470,8 @@ io.on('connection', (socket) => {
       socket.emit('error', error);
       return;
     }
-    const room = createRoom(!!isPublic, !!assistedMode);
+    const room = createRoom(!!isPublic);
+    room.assistedMode = !!assistedMode;
     playerName = getUniqueName(playerName, room.players);
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
