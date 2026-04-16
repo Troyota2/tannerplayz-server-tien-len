@@ -133,7 +133,8 @@ function initializeGameState(playerNames, assistedMode = false) {
     lastSetWinnerId: null,
     activePlayerCount: 4,
     gameOver: false,
-    winner: null
+    winner: null,
+    assistedMode
   };
 }
 
