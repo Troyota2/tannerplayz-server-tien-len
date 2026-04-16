@@ -56,25 +56,26 @@ function dealAssistedCards(players, deck) {
     return deck.splice(deck.indexOf(card), 1)[0];
   };
 
-  // 1. guaranteed 3♠
+  // 1. Guaranteed 3♠
   const threeSpade = remove('3', 'spades');
 
-  // 2. guaranteed 2
+  // 2. Guaranteed 2
   const twoCard = pick(c => c.rank === '2');
 
-  // 3. triple (safe pick)
-  const tripleRank =
+  // 3. 4 of a kind bomb (safe pick)
+  const fourOfAKindRank =
     ['4','5','6','7','8','9','10','J','Q','K','A']
       [Math.floor(Math.random() * 11)];
 
-  const triple = [
-    remove(tripleRank, 'spades'),
-    remove(tripleRank, 'clubs'),
-    remove(tripleRank, 'diamonds')
+  const fourOfAKind = [
+    remove(fourOfAKindRank, 'spades'),
+    remove(fourOfAKindRank, 'clubs'),
+    remove(fourOfAKindRank, 'diamonds'),
+    remove(fourOfAKindRank, 'hearts')
   ];
 
-  // 4. sequence (YOU MUST ensure this is valid)
-  const sequence = buildSequence(deck, 5); // must return real cards
+  // 4. Sequence of 7
+  const sequence = buildSequence(deck, 7); // must return real cards
   sequence.forEach(c => {
     const i = deck.findIndex(d => d.rank === c.rank && d.suit === c.suit);
     if (i !== -1) deck.splice(i, 1);
@@ -83,11 +84,11 @@ function dealAssistedCards(players, deck) {
   user.hand = [
     threeSpade,
     twoCard,
-    ...triple,
+    ...fourOfAKind,
     ...sequence
   ].filter(Boolean);
 
-  // Fill to 13
+  // Fill to 13 (Fallback)
   while (user.hand.length < 13) {
     user.hand.push(deck.pop());
   }
