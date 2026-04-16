@@ -40,7 +40,9 @@ function joinRoom(code, playerName, socketId, token = null) {
     name: playerName,
     socketId,
     status: "connected",
-    reconnectToken: token
+    reconnectToken: token,
+    assistMode: false,
+    cardCount: 0
   };
   room.players.push(player);
   if (room.players.length === 1) room.hostId = player.id;

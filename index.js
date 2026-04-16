@@ -617,7 +617,8 @@ io.on('connection', (socket) => {
             name: p.name,
             cardCount: result.gameState.players[p.id].hand.length,
             isBot: p.isBot || false,
-            passed: false
+            passed: false,
+            assistMode: p.assistMode || false
           }))
         });
       }
@@ -643,7 +644,8 @@ io.on('connection', (socket) => {
             name: p.name,
             cardCount: result.gameState.players[p.id].hand.length,
             isBot: p.isBot || false,
-            passed: false
+            passed: false,
+            assistMode: p.assistMode || false
           }))
         });
       }
@@ -663,6 +665,16 @@ io.on('connection', (socket) => {
     if (result.error) { socket.emit('error', result.error); return; }
     broadcastGameState(code.toUpperCase());
     triggerBotTurns(code.toUpperCase(), broadcastGameState);
+  });
+
+  socket.on('set_assist_mode', ({ code, enabled }) => {
+    const room = getRoom(code);
+    if (!room) return;
+
+    const player = room.players.find(p => p.socketId === socket.id);
+    if (!player) return;
+
+    player.assistMode = !!enabled;
   });
 
   socket.on('request_suggestion', ({ code }) => {
@@ -760,7 +772,20 @@ io.on('connection', (socket) => {
       lastSetWinnerId: gs ? gs.lastSetWinnerId : null,
       lastPlays: gs ? gs.lastPlays : {},
       currentPlayIsBomb: currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false,
-      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false, passed: gs && gs.players[p.id] ? gs.players[p.id].passed : false })),
+      players: room.players.map(p => {
+        const playerState = gs && gs.players[p.id];
+        return {
+          id: p.id,
+          name: p.name,
+          status: p.status,
+          isBot: p.isBot || false,
+          passed: playerState ? playerState.passed : false,
+          assistMode: p.assistMode || false,
+          cardCount: playerState
+            ? playerState.hand.length
+            : (gs && !gs.lastPlays?.[p.id] ? 13 : 0)
+        };
+      }),
     });
     io.to(code).emit('player_joined', {
       players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
@@ -795,7 +820,8 @@ function broadcastGameState(code) {
           name: p.name,
           cardCount: gameState.players[p.id].hand.length,
           isBot: p.isBot || false,
-          passed: gameState.players[p.id].passed
+          passed: gameState.players[p.id].passed,
+          assistMode: p.assistMode || false
         })),
         gameOver: gameState.gameOver,
         winner: gameState.winner ? { name: gameState.winner.name, id: gameState.winner.id } : null
