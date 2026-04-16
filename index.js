@@ -471,7 +471,7 @@ io.on('connection', (socket) => {
       return;
     }
     const room = createRoom(!!isPublic);
-    room.assistedMode = !!assistedMode;
+    room.assistMode = !!assistMode;
     playerName = getUniqueName(playerName, room.players);
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
