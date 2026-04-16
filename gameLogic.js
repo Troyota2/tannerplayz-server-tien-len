@@ -43,13 +43,13 @@ function dealCards(players, deck) {
 function dealAssistedCards(players, deck) {
   const user = players[0];
 
-  const remove = (rank, suit) => {
+  const removeCard = (rank, suit) => {
     const i = deck.findIndex(c => c.rank === rank && c.suit === suit);
     if (i === -1) return null;
     return deck.splice(i, 1)[0];
   };
 
-  const pick = (fn) => {
+  const pickAny = (fn) => {
     const candidates = deck.filter(fn);
     if (!candidates.length) return null;
     const card = candidates[Math.floor(Math.random() * candidates.length)];
@@ -57,49 +57,89 @@ function dealAssistedCards(players, deck) {
     return card;
   };
 
-  // 1. Guarantee 3♠
-  const threeSpade = remove('3', 'spades');
+  const userHand = [];
 
-  // 2. Guarantee a straight (6–7 cards)
-  const startIndex = Math.floor(Math.random() * 6); // safe range
-  const straightLength = 7;
+  // -----------------------------
+  // 1. GUARANTEE 3♠ (start rule)
+  // -----------------------------
+  userHand.push(removeCard('3', 'spades'));
+
+  // -----------------------------
+  // 2. GUARANTEE 1 STRAIGHT (5–7 cards)
+  // -----------------------------
+  const straightLength = 6;
+  const startIndex = Math.floor(Math.random() * (RANKS.length - straightLength - 1));
+
   const straight = [];
-
   for (let i = 0; i < straightLength; i++) {
     const rank = RANKS[startIndex + i];
-    const card = pick(c => c.rank === rank);
+    const card = pickAny(c => c.rank === rank && c.rank !== '2'); // avoid 2s in straights
     if (card) straight.push(card);
   }
+  userHand.push(...straight);
 
-  // 3. Guarantee at least one 2
-  const twoCard = pick(c => c.rank === '2');
-
-  // 4. Fill remaining hand with strong cards
-  const filler = [];
-  const targetSize = 13;
-
-  while (filler.length + straight.length + 2 < targetSize) {
+  // -----------------------------
+  // 3. GUARANTEE 1–2 HIGH CARDS
+  // -----------------------------
+  const highCards = ['A', 'K', 'Q'];
+  for (let i = 0; i < 2; i++) {
     const card =
-      pick(c => ['J','Q','K','A','2'].includes(c.rank)) ||
+      pickAny(c => highCards.includes(c.rank)) ||
+      pickAny(c => true);
+    if (card) userHand.push(card);
+  }
+
+  // -----------------------------
+  // 4. AVOID GIVING USER TOO MANY LOW CARDS
+  // -----------------------------
+  while (userHand.length < 13) {
+    const card =
+      pickAny(c => c.rank !== '2') ||
       deck.pop();
 
-    if (card) filler.push(card);
+    if (card) userHand.push(card);
   }
 
-  // 5. Build hand
-  user.hand = [
-    threeSpade,
-    twoCard,
-    ...straight,
-    ...filler
-  ].filter(Boolean);
+  user.hand = sortHand(userHand.filter(Boolean));
 
-  // 6. Deal remaining players normally
+  // =====================================================
+  // 5. DEAL TO BOTS — HARD RULE: NO BOMBS ALLOWED
+  // =====================================================
+
+  const isBombCandidate = (cards) => {
+    if (cards.length !== 4) return false;
+    return cards.every(c => c.rank === cards[0].rank);
+  };
+
+  const hasBombInHand = (hand) => {
+    for (let i = 0; i < hand.length; i++) {
+      for (let j = i + 1; j < hand.length; j++) {
+        for (let k = j + 1; k < hand.length; k++) {
+          for (let l = k + 1; l < hand.length; l++) {
+            const combo = [hand[i], hand[j], hand[k], hand[l]];
+            if (isBombCandidate(combo)) return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
+
   for (let i = 1; i < players.length; i++) {
-    players[i].hand = deck.splice(0, 13);
-  }
+    let hand;
+    let attempts = 0;
 
-  players.forEach(p => p.hand = sortHand(p.hand));
+    do {
+      // Reshuffle remaining deck into hand
+      const tempDeck = shuffleDeck([...deck]);
+      hand = tempDeck.splice(0, 13);
+
+      attempts++;
+      if (attempts > 20) break; // Safety escape
+    } while (hasBombInHand(hand));
+
+    players[i].hand = sortHand(hand);
+  }
 }
 
 function findFirstPlayer(players) {
