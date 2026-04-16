@@ -24,7 +24,8 @@ function createRoom(isPublic = false) {
     lastActivity: Date.now(),
     hostId: null,
     lastSetWinnerId: null,
-    isPublic: isPublic
+    isPublic: isPublic,
+    assistMode: false
   };
 
   return rooms[code];
@@ -44,7 +45,6 @@ function joinRoom(code, playerName, socketId, token = null) {
     socketId,
     status: "connected",
     reconnectToken: token,
-    assistMode: existingPlayer?.assistMode ?? false,
     cardCount: 0
   };
   room.players.push(player);

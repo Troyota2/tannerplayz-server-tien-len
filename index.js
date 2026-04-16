@@ -464,18 +464,19 @@ setInterval(() => {
 
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
-  socket.on('create_room', ({ playerName, token, isPublic }) => {
+  socket.on('create_room', ({ playerName, token, isPublic, assistedMode }) => {
     const error = isValidUsername(playerName);
     if (error) {
       socket.emit('error', error);
       return;
     }
     const room = createRoom(!!isPublic);
+    room.assistedMode = !!assistedMode;
     playerName = getUniqueName(playerName, room.players);
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(room.code);
-    socket.emit('room_created', { code: room.code, player: result.player });
+    socket.emit('room_created', { code: room.code, player: result.player, assistedMode: room.assistedMode });
     logActivity(`Room ${maskCode(room.code)} created by ${playerName}`);
   });
   socket.on('join_room', ({ code, playerName, token }) => {
@@ -617,8 +618,7 @@ io.on('connection', (socket) => {
             name: p.name,
             cardCount: result.gameState.players[p.id].hand.length,
             isBot: p.isBot || false,
-            passed: false,
-            assistMode: p.assistMode || false
+            passed: false
           }))
         });
       }
@@ -644,8 +644,7 @@ io.on('connection', (socket) => {
             name: p.name,
             cardCount: result.gameState.players[p.id].hand.length,
             isBot: p.isBot || false,
-            passed: false,
-            assistMode: p.assistMode || false
+            passed: false
           }))
         });
       }
@@ -670,11 +669,10 @@ io.on('connection', (socket) => {
   socket.on('set_assist_mode', ({ code, enabled }) => {
     const room = getRoom(code);
     if (!room) return;
-
     const player = room.players.find(p => p.socketId === socket.id);
     if (!player) return;
-
-    player.assistMode = !!enabled;
+    if (player.id !== room.hostId) return;
+    room.assistMode = !!enabled;
     broadcastGameState(code);
   });
 
@@ -772,6 +770,7 @@ io.on('connection', (socket) => {
       currentPlay,
       lastSetWinnerId: gs ? gs.lastSetWinnerId : null,
       lastPlays: gs ? gs.lastPlays : {},
+      assistedMode: room.assistedMode,
       currentPlayIsBomb: currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false,
       players: room.players.map(p => {
         const playerState = gs && gs.players[p.id];
@@ -781,7 +780,6 @@ io.on('connection', (socket) => {
           status: p.status,
           isBot: p.isBot || false,
           passed: playerState ? playerState.passed : false,
-          assistMode: p.assistMode || false,
           cardCount: playerState
             ? playerState.hand.length
             : (gs && !gs.lastPlays?.[p.id] ? 13 : 0)
@@ -821,8 +819,7 @@ function broadcastGameState(code) {
           name: p.name,
           cardCount: gameState.players[p.id].hand.length,
           isBot: p.isBot || false,
-          passed: gameState.players[p.id].passed,
-          assistMode: p.assistMode || false
+          passed: gameState.players[p.id].passed
         })),
         gameOver: gameState.gameOver,
         winner: gameState.winner ? { name: gameState.winner.name, id: gameState.winner.id } : null
