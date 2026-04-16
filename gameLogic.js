@@ -40,8 +40,8 @@ function dealCards(players, deck) {
   return players;
 }
 
-function dealAssistedCards(players, deck) {
-  const user = players[0];
+function dealAssistedCards(players, deck, assistedPlayerId) {
+  const user = players[assistedPlayerId];
 
   const removeCard = (rank, suit) => {
     const i = deck.findIndex(c => c.rank === rank && c.suit === suit);
@@ -148,10 +148,10 @@ function findFirstPlayer(players) {
   );
 }
 
-function initializeGameState(playerNames, assistMode = false) {
+function initializeGameState(playerNames, assistMode = false, assistedPlayerId = 0) {
   const players = playerNames.map((name, i) => createPlayer(i, name));
   if (assistMode) {
-    dealAssistedCards(players, createDeck());
+    dealAssistedCards(players, createDeck(), assistedPlayerId);
   } else {
     dealCards(players, createDeck());
   }

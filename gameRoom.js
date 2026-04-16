@@ -64,7 +64,8 @@ function startGame(code) {
   if (!room) return { error: 'Room not found' };
   if (room.players.length !== 4) return { error: 'Need exactly 4 players' };
   const playerNames = room.players.map(p => p.name);
-  room.gameState = initializeGameState(playerNames, room.assistMode);
+  const assistedPlayerId = room.players.find(p => !p.isBot)?.id ?? 0;
+  room.gameState = initializeGameState(playerNames, room.assistMode, assistedPlayerId);
   room.started = true;
   return { success: true, gameState: room.gameState };
 }
