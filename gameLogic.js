@@ -40,15 +40,79 @@ function dealCards(players, deck) {
   return players;
 }
 
+function dealAssistedCards(players, deck) {
+  const user = players[0];
+
+  const remove = (rank, suit) => {
+    const i = deck.findIndex(c => c.rank === rank && c.suit === suit);
+    if (i === -1) throw new Error(`Missing card ${rank} of ${suit}`);
+    return deck.splice(i, 1)[0];
+  };
+
+  const pick = (fn) => {
+    const candidates = deck.filter(fn);
+    if (!candidates.length) throw new Error("No valid card found for pick()");
+    const card = candidates[Math.floor(Math.random() * candidates.length)];
+    return deck.splice(deck.indexOf(card), 1)[0];
+  };
+
+  // 1. guaranteed 3♠
+  const threeSpade = remove('3', 'spades');
+
+  // 2. guaranteed 2
+  const twoCard = pick(c => c.rank === '2');
+
+  // 3. triple (safe pick)
+  const tripleRank =
+    ['4','5','6','7','8','9','10','J','Q','K','A']
+      [Math.floor(Math.random() * 11)];
+
+  const triple = [
+    remove(tripleRank, 'spades'),
+    remove(tripleRank, 'clubs'),
+    remove(tripleRank, 'diamonds')
+  ];
+
+  // 4. sequence (YOU MUST ensure this is valid)
+  const sequence = buildSequence(deck, 5); // must return real cards
+  sequence.forEach(c => {
+    const i = deck.findIndex(d => d.rank === c.rank && d.suit === c.suit);
+    if (i !== -1) deck.splice(i, 1);
+  });
+
+  user.hand = [
+    threeSpade,
+    twoCard,
+    ...triple,
+    ...sequence
+  ].filter(Boolean);
+
+  // Fill to 13
+  while (user.hand.length < 13) {
+    user.hand.push(deck.pop());
+  }
+
+  // Now deal remaining players cleanly
+  for (let i = 1; i < players.length; i++) {
+    players[i].hand = deck.splice(0, 13);
+  }
+
+  players.forEach(p => p.hand = sortHand(p.hand));
+}
+
 function findFirstPlayer(players) {
   return players.find(player =>
     player.hand.some(card => card.rank === '3' && card.suit === "spades")
   );
 }
 
-function initializeGameState(playerNames) {
+function initializeGameState(playerNames, assistMode = false) {
   const players = playerNames.map((name, i) => createPlayer(i, name));
-  dealCards(players, createDeck());
+  if (assistMode) {
+    dealAssistedCards(players, createDeck());
+  } else {
+    dealCards(players, createDeck());
+  }
   const firstPlayer = findFirstPlayer(players);
 
   // Build a shuffled turn order, but always start with the player holding 3♠
