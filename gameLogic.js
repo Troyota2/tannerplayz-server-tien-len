@@ -43,60 +43,59 @@ function dealCards(players, deck) {
 function dealAssistedCards(players, deck) {
   const user = players[0];
 
-  const remove = (rank, suit) => {
-    const i = deck.findIndex(c => c.rank === rank && c.suit === suit);
-    if (i === -1) throw new Error(`Missing card ${rank} of ${suit}`);
-    return deck.splice(i, 1)[0];
+  const remove = (card) => {
+    const i = deck.findIndex(c => c.rank === card.rank && c.suit === card.suit);
+    if (i !== -1) return deck.splice(i, 1)[0];
+    return null;
   };
 
   const pick = (fn) => {
     const candidates = deck.filter(fn);
-    if (!candidates.length) throw new Error("No valid card found for pick()");
     const card = candidates[Math.floor(Math.random() * candidates.length)];
-    return deck.splice(deck.indexOf(card), 1)[0];
+    return remove(card);
   };
 
-  // 1. Guaranteed 3♠
-  const threeSpade = remove('3', 'spades');
+  // 1. 3♠ (mandatory start)
+  const threeSpade = remove({ rank: '3', suit: 'spades' });
 
   // 2. Guaranteed 2
   const twoCard = pick(c => c.rank === '2');
 
-  // 3. Triple
-  const tripleRank =
-    ['4','5','6','7','8','9','10','J','Q','K','A']
-      [Math.floor(Math.random() * 11)];
+  // 3. Triple (pick rank 4-A excluding 2,3)
+  const tripleRank = ['4','5','6','7','8','9','10','J','Q','K','A']
+    [Math.floor(Math.random() * 11)];
 
   const triple = [
-    remove(tripleRank, 'spades'),
-    remove(tripleRank, 'clubs'),
-    remove(tripleRank, 'diamonds')
-  ];
+    remove({ rank: tripleRank, suit: 'spades' }),
+    remove({ rank: tripleRank, suit: 'clubs' }),
+    remove({ rank: tripleRank, suit: 'diamonds' })
+  ].filter(Boolean);
 
-  // 4. Sequence of 5 cards
-  const sequence = buildSequence(deck, 5); // must return real cards
-  sequence.forEach(c => {
-    const i = deck.findIndex(d => d.rank === c.rank && d.suit === c.suit);
-    if (i !== -1) deck.splice(i, 1);
-  });
+  // 4. Sequence of 5
+  const sequence = buildSequence(deck, 5);
+  sequence.forEach(c => remove(c));
 
+  // build user hand
   user.hand = [
     threeSpade,
     twoCard,
     ...triple,
     ...sequence
-  ].filter(Boolean);
+  ];
 
-  // Fill to 13
+  // Fill to 13 cards
   while (user.hand.length < 13) {
     user.hand.push(deck.pop());
   }
 
-  // Now deal remaining players cleanly
+  // Distribute rest normally
+  shuffleDeck(deck);
+
   for (let i = 1; i < players.length; i++) {
     players[i].hand = deck.splice(0, 13);
   }
 
+  // Sort hands
   players.forEach(p => p.hand = sortHand(p.hand));
 }
 
