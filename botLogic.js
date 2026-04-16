@@ -204,25 +204,90 @@ function getAllValidPlays(hand, currentPlay) {
     });
 }
 
+// ---- PASS RATE ----
+// Returns a pass probability that scales with hand size.
+// Bots with few cards left are desperate to get out and almost never pass.
+// Bots with a full hand early in the game are more relaxed about passing.
+function getPassRate(handSize) {
+    if (handSize <= 3) return 0.05;   // Nearly never pass — finishing is everything
+    if (handSize <= 6) return 0.15;   // Rarely pass
+    if (handSize <= 9) return 0.25;   // Moderate — same as before
+    return 0.35;                       // Early game, more willing to hold back
+}
+
+// ---- LEADING STRATEGY ----
+// When a bot wins a set and leads, it doesn't always play the cheapest card.
+// Three modes, chosen randomly each time:
+//   60% — play the lowest single/pair (conservative, same as old behavior)
+//   25% — play a mid-hand combo (feels human and unpredictable)
+//   15% — dump the longest available sequence (sheds cards fast)
+//
+// This makes bots feel like real players who mix up their leading style.
+function chooseLeadingPlay(allValid) {
+    // Separate play types for targeted selection
+    const sequences = allValid.filter(p => getPlayType(p) === 'sequence');
+    const nonBombs = allValid.filter(p => {
+        const t = getPlayType(p);
+        return t !== 'four-of-a-kind' && t !== 'three-consecutive-pairs';
+    });
+
+    const roll = Math.random();
+
+    // 15% — dump the longest sequence if one exists
+    if (roll < 0.15 && sequences.length > 0) {
+        sequences.sort((a, b) => b.length - a.length);
+        return sequences[0];
+    }
+
+    // 25% — play a random mid-hand combo (not the lowest, not the highest)
+    if (roll < 0.40 && nonBombs.length > 1) {
+        // Sort by top card value
+        nonBombs.sort((a, b) => {
+            const topA = a.reduce((best, c) => c.value > best.value ? c : best);
+            const topB = b.reduce((best, c) => c.value > best.value ? c : best);
+            return topA.value - topB.value;
+        });
+        // Pick randomly from the middle third of the sorted list
+        const lo = Math.floor(nonBombs.length * 0.33);
+        const hi = Math.floor(nonBombs.length * 0.66);
+        const midRange = nonBombs.slice(lo, hi + 1);
+        if (midRange.length > 0) {
+            return midRange[Math.floor(Math.random() * midRange.length)];
+        }
+    }
+
+    // 60% fallback (also catches the cases above if no suitable play was found) —
+    // play the lowest-value play, tiebreaking toward more cards (old behavior)
+    const pool = nonBombs.length > 0 ? nonBombs : allValid;
+    pool.sort((a, b) => {
+        const topA = a.reduce((best, c) => c.value > best.value ? c : best);
+        const topB = b.reduce((best, c) => c.value > best.value ? c : best);
+        if (topA.value !== topB.value) return topA.value - topB.value;
+        return b.length - a.length;
+    });
+    return pool[0];
+}
+
 // ---- BOT DECISION ----
 // The main function called each time it's a bot's turn. Takes the bot's
 // current hand and whatever is on the table, and returns either an array
 // of cards to play or null to pass.
 //
 // Decision order:
-//   1. 25% random pass (skipped if leading — you can't pass when leading)
+//   1. Dynamic pass rate scaled to hand size (skipped if leading)
 //   2. Generate all valid plays
 //   3. Separate bombs from normal plays
 //   4. Apply bomb suppression — consecutive pairs held back 50% of the time,
 //      four-of-a-kind held back unless hand is small (≤5 cards), and even
 //      then only played 50% of the time
 //   5. Filter out plays that break protected combos (pairs, triples, sequences)
-//   6. Pick the lowest-value play, tiebreaking toward more cards
+//   6. If leading: use varied leading strategy (lowest / mid-range / long sequence)
+//      If following: pick the lowest-value play, tiebreaking toward more cards
 function getBotPlay(hand, currentPlay) {
     const isLeading = currentPlay === null;
 
-    // Step 1 — random pass (bots hold back sometimes, like real players do)
-    if (!isLeading && Math.random() < 0.25) return null;
+    // Step 1 — dynamic pass rate based on how many cards the bot has left
+    if (!isLeading && Math.random() < getPassRate(hand.length)) return null;
 
     // Step 2 — find everything that beats the current play
     const allValid = getAllValidPlays(hand, currentPlay);
@@ -266,7 +331,13 @@ function getBotPlay(hand, currentPlay) {
     );
     const pool = safePlays.length > 0 ? safePlays : candidates;
 
-    // Step 6 — lowest top card wins, more cards breaks the tie
+    // Step 6 — leading vs. following strategy
+    if (isLeading) {
+        // Mix up the leading style so bots feel less robotic
+        return chooseLeadingPlay(pool);
+    }
+
+    // Following: pick the lowest-value play, tiebreaking toward more cards
     pool.sort((a, b) => {
         const topA = a.reduce((best, c) => c.value > best.value ? c : best);
         const topB = b.reduce((best, c) => c.value > best.value ? c : best);
