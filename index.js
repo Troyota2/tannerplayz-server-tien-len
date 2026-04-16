@@ -675,6 +675,7 @@ io.on('connection', (socket) => {
     if (!player) return;
 
     player.assistMode = !!enabled;
+    broadcastGameState(code);
   });
 
   socket.on('request_suggestion', ({ code }) => {
