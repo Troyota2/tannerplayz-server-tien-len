@@ -1,4 +1,4 @@
-const { getPlayType, beats, getTopCard } = require('./gameLogic');
+const { getPlayType, beats, getTopCard, isBomb } = require('./gameLogic');
 
 const isSingle = (cards) => cards && cards.length === 1;
 
@@ -373,14 +373,17 @@ function calculateBestMove(hand, currentPlay) {
 
     // --- HELPER: Identify Bomb Cards to avoid breaking them ---
     const bombCards = new Set();
-    allValid.filter(p => isBomb(p)).forEach(bomb => {
+    const bombPlays = allValid.filter(p => isBomb(p));
+    bombPlays.forEach(bomb => {
         bomb.forEach(card => bombCards.add(card.value));
     });
 
     // --- HELPER: Does this play leave a "lonely" card behind? ---
     const leavesOrphan = (play, currentHand) => {
+        if (!play || play.length === 0) return false;
         const type = getPlayType(play);
         if (type === 'sequence' || type === 'bomb') return false;
+        
         const rank = play[0].rank;
         const totalOfRankInHand = currentHand.filter(c => c.rank === rank).length;
         return totalOfRankInHand > play.length;
@@ -388,28 +391,27 @@ function calculateBestMove(hand, currentPlay) {
 
     // 1. LEADING STRATEGY
     if (isLeading) {
-        // Priority 1: Sequences
         const sequences = allValid.filter(p => getPlayType(p) === 'sequence');
         if (sequences.length > 0) {
             sequences.sort((a, b) => b.length - a.length);
             return { play: sequences[0], reason: "Opening with a sequence thins your hand fast." };
         }
 
-        // Priority 2: Groups (Triples > Pairs)
-        const groups = allValid.filter(p => 
-            ['triple', 'pair'].includes(getPlayType(p)) && !p.some(c => bombCards.has(c.value))
-        );
+        const groups = allValid.filter(p => {
+            const type = getPlayType(p);
+            return (type === 'triple' || type === 'pair') && !p.some(c => bombCards.has(c.value));
+        });
+
         if (groups.length > 0) {
             groups.sort((a, b) => {
                 const valA = getTopCard(a).value;
                 const valB = getTopCard(b).value;
                 if (valA !== valB) return valA - valB;
-                return b.length - a.length; // PREFER TRIPLE OVER PAIR
+                return b.length - a.length; 
             });
-            return { play: groups[0], reason: `Starting with a ${getPlayType(groups[0])} is efficient.` };
+            return { play: groups[0], reason: "Starting with a " + getPlayType(groups[0]) + " is efficient." };
         }
 
-        // Priority 3: Singles
         const safeSingles = allValid.filter(p => isSingle(p) && !protectedValues.has(p[0].value) && !bombCards.has(p[0].value));
         if (safeSingles.length > 0) {
             safeSingles.sort((a, b) => a[0].value - b[0].value);
@@ -421,9 +423,10 @@ function calculateBestMove(hand, currentPlay) {
     // 2. FOLLOWING STRATEGY
     const typeOnTable = currentPlay ? getPlayType(currentPlay) : null;
     const cardOnTable = currentPlay ? getTopCard(currentPlay) : null;
+    const tableRank = cardOnTable ? cardOnTable.rank : null;
 
-    // Bomb check
-    if (typeOnTable === 'single' && cardOnTable?.rank === '2') {
+    // Bomb check - Replaced ?. with standard null check
+    if (typeOnTable === 'single' && tableRank === '2') {
         const bombs = allValid.filter(p => isBomb(p));
         if (bombs.length > 0) {
             bombs.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
@@ -434,21 +437,19 @@ function calculateBestMove(hand, currentPlay) {
     const twoPlays = allValid.filter(p => p.some(c => c.rank === '2'));
     const nonTwoPlays = allValid.filter(p => p.every(c => c.rank !== '2'));
 
-    // Priority 1: Follow without orphaning cards
     const bestFollows = nonTwoPlays.filter(p => !leavesOrphan(p, hand));
     if (bestFollows.length > 0) {
         bestFollows.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
         return { play: bestFollows[0], reason: "Beat the table while keeping your sets together." };
     }
 
-    // Priority 2: Break a set if necessary
     if (nonTwoPlays.length > 0) {
         nonTwoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
         return { play: nonTwoPlays[0], reason: "Breaks a set, but keeps you in the round." };
     }
 
-    // Priority 3: The Hammer (2s)
-    if (twoPlays.length > 0 && (cardOnTable?.rank === 'A' || cardOnTable?.rank === '2' || hand.length < 5)) {
+    // The Hammer (2s)
+    if (twoPlays.length > 0 && (tableRank === 'A' || tableRank === '2' || hand.length < 5)) {
         twoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
         return { play: twoPlays[0], reason: "Using a 2 to seize control." };
     }
