@@ -43,13 +43,25 @@ const BOT_NAMES = [
     "DeltaMove",
 ];
 
+const BOT_SUFFIXES = [
+    '.ai',
+    '.bot',
+    '.exe',
+    '.sys',
+    '.net',
+    '.cpu',
+    '.io',
+];
+
 function getRandomBotName(usedNames = []) {
     const lowerUsed = usedNames.map(n => n.toLowerCase());
     const available = BOT_NAMES.filter(n =>
         !lowerUsed.includes(n.toLowerCase())
     );
     const pool = available.length > 0 ? available : BOT_NAMES;
-    return pool[Math.floor(Math.random() * pool.length)];
+    const name = pool[Math.floor(Math.random() * pool.length)];
+    const suffix = BOT_SUFFIXES[Math.floor(Math.random() * BOT_SUFFIXES.length)];
+    return name + suffix;
 }
 
 // ---- COMBO DETECTION ----
