@@ -832,7 +832,10 @@ function broadcastGameState(code) {
       });
     }
   });
-  if (gameState.gameOver) { // Close the room after 10 seconds of the game ending
+  if (gameState.gameOver) { // Prevent reconnect, and close the room after 10 seconds of the game ending
+    room.players.forEach(p => {
+      p.reconnectToken = null; 
+    });
     setTimeout(() => {
       const socketIds = closeRoom(code);
       logActivity(`Room ${maskCode(code)} closed after game over`);

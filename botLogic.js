@@ -373,7 +373,7 @@ function calculateBestMove(hand, currentPlay) {
     if (winningPlay) {
         return {
             play: winningPlay,
-            reason: "This is your last card! Play it now to win the game! 🏆"
+            reason: "This is your last set of cards! Play it now to win the game! 🏆"
         };
     }
 

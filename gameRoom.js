@@ -178,6 +178,10 @@ function reconnectPlayer(token, newSocketId) {
     const room = rooms[code];
     const player = room.players.find(p => p.reconnectToken === token);
     if (player) {
+      // If the game is already over, don't allow reconnection.
+      if (room.gameState && room.gameState.gameOver) {
+        return null;
+      }
       player.socketId = newSocketId;
       player.status = 'connected';
       return { code, room, player };
