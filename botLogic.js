@@ -1,6 +1,4 @@
-const { getPlayType, beats, getTopCard, isBomb } = require('./gameLogic');
-
-const isSingle = (cards) => cards && cards.length === 1;
+const { getPlayType, beats, getTopCard, isBomb, isSingle } = require('./gameLogic');
 
 // ---- BOT NAMES ----
 // Add more names to this array anytime — one is picked at random when a bot is created.
@@ -397,30 +395,38 @@ function calculateBestMove(hand, currentPlay) {
             return { play: sequences[0], reason: "Opening with a sequence thins your hand fast." };
         }
 
+        const groups = allValid.filter(p => {
+            const t = getPlayType(p);
+            return (t === 'triple' || t === 'pair') && !p.some(c => bombCards.has(c.value));
+        });
+
         if (groups.length > 0) {
             groups.sort((a, b) => {
-                // 1. Prioritize length (Triple over Pair)
+                // 1. Prioritize length (Triple > Pair)
                 if (a.length !== b.length) return b.length - a.length; 
                 
-                // 2. Then prioritize lower value (3s over 10s)
-                const valA = getTopCard(a).value;
-                const valB = getTopCard(b).value;
+                // 2. Then prioritize lower value
+                const valA = getTopCard(a)?.value || 0;
+                const valB = getTopCard(b)?.value || 0;
                 return valA - valB;
             });
 
-            // Double check: Never play a partial set if a full set is available
             const bestPlay = groups[0];
-            const fullSetInHand = hand.filter(c => c.rank === bestPlay[0].rank);
             
-            if (fullSetInHand.length > bestPlay.length) {
-                // This ensures if you have three 10s, it doesn't suggest two 10s
-                return { 
-                    play: fullSetInHand, 
-                    reason: `Starting with your triple of ${fullSetInHand[0].rank}s is your strongest lead.` 
-                };
+            if (bestPlay && bestPlay.length > 0) {
+                const rank = bestPlay[0].rank;
+                const fullSetInHand = hand.filter(c => c.rank === rank);
+                
+                // If we have more of this rank than the "bestPlay" suggests, play them all
+                if (fullSetInHand.length > bestPlay.length) {
+                    return { 
+                        play: fullSetInHand, 
+                        reason: `Starting with your full set of ${rank}s is your strongest lead.` 
+                    };
+                }
+                
+                return { play: bestPlay, reason: "Starting with a " + getPlayType(bestPlay) + " is efficient." };
             }
-
-            return { play: bestPlay, reason: "Starting with a " + getPlayType(bestPlay) + " is efficient." };
         }
 
         const safeSingles = allValid.filter(p => isSingle(p) && !protectedValues.has(p[0].value) && !bombCards.has(p[0].value));

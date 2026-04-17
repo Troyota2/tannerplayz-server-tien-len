@@ -336,4 +336,4 @@ function validatePlay(game, cards) {
   return null;
 }
 
-module.exports = { initializeGameState, playTurn, getPlayType, beats, isBomb, validatePlay, getTopCard };
+module.exports = { initializeGameState, playTurn, getPlayType, beats, isBomb, isSingle, validatePlay, getTopCard };
