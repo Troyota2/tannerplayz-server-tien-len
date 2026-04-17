@@ -392,13 +392,19 @@ function calculateBestMove(hand, currentPlay) {
             };
         }
 
-        // Priority 2: Play low triples or pairs that are already "connected"
+        // Priority 2: Play groups (Triples/Pairs). 
         const groups = allValid.filter(p => ['triple', 'pair'].includes(getPlayType(p)));
         if (groups.length > 0) {
-            groups.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+            groups.sort((a, b) => {
+                const valA = getTopCard(a).value;
+                const valB = getTopCard(b).value;
+                if (valA !== valB) return valA - valB; // Primary sort: lowest value
+                return b.length - a.length; // Secondary sort: LARGEST group (3 cards > 2 cards)
+            });
+
             return { 
                 play: groups[0], 
-                reason: `Starting with a low ${getPlayType(groups[0])} keeps your high cards safe while forcing others to use their pairs.` 
+                reason: `Starting with your ${getPlayType(groups[0])} is efficient and keeps your hand organized.` 
             };
         }
 
@@ -417,70 +423,72 @@ function calculateBestMove(hand, currentPlay) {
     }
 
     // 2. FOLLOWING STRATEGY (Beating someone else)
-  
+    
+    // --- HELPER: Does this play leave a "lonely" card of the same rank behind? ---
+    const leavesOrphan = (play, currentHand) => {
+        const type = getPlayType(play);
+        if (type === 'sequence' || type === 'bomb') return false; // Don't apply to complex sets
+        
+        const rank = play[0].rank;
+        const totalOfRankInHand = currentHand.filter(c => c.rank === rank).length;
+        
+        // If I play 2 cards (pair) but I have 3 of that rank in hand, I'm orphaning one 3.
+        return totalOfRankInHand > play.length;
+    };
+
     // -- BOMB LOGIC: Check if we should blow up a 2 --
     const typeOnTable = currentPlay ? getPlayType(currentPlay) : null;
     const cardOnTable = currentPlay ? getTopCard(currentPlay) : null;
 
-    // If there is a single 2 on the table, prioritize using a bomb
     if (typeOnTable === 'single' && cardOnTable && cardOnTable.rank === '2') {
-        const bombs = allValid.filter(p => 
-            ['four-of-a-kind', 'three-consecutive-pairs'].includes(getPlayType(p))
-        );
-    
+        const bombs = allValid.filter(p => isBomb(p));
         if (bombs.length > 0) {
             bombs.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
             return {
                 play: bombs[0],
-                reason: "BOMBS AWAY! 💣 Using a bomb to take out a 2 is a massive power play that wins you the lead."
+                reason: "BOMBS AWAY! 💣 Using a bomb to take out a 2 wins you the lead."
             };
         }
     }
 
-    // Separate 2s from the valid plays to avoid wasting them
+    // Separate 2s
     const twoPlays = allValid.filter(p => p.some(c => c.rank === '2'));
     const nonTwoPlays = allValid.filter(p => p.every(c => c.rank !== '2'));
 
-    // Priority 1: Use the lowest possible card that isn't a 2 and doesn't break a combo
-    const safeFollows = nonTwoPlays.filter(p => 
-        getPlayType(p) !== 'single' || !protectedValues.has(p[0].value)
-    );
-
-    if (safeFollows.length > 0) {
-        safeFollows.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+    // Priority 1: Use a play that DOES NOT orphan a card and isn't a 2
+    const bestFollows = nonTwoPlays.filter(p => !leavesOrphan(p, hand));
+    
+    if (bestFollows.length > 0) {
+        bestFollows.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
         return { 
-            play: safeFollows[0], 
-            reason: `This beats the current play with your lowest viable ${getPlayType(safeFollows[0])}, saving your power cards for later.` 
+            play: bestFollows[0], 
+            reason: `This is your most efficient move to beat the table without breaking up your sets.` 
         };
     }
 
-    // Priority 2: If we have to break a combo to win the lead, check if it's worth it
+    // Priority 2: If we HAVE to break a combo (orphan a card) to stay in, pick the lowest
     if (nonTwoPlays.length > 0) {
         nonTwoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
         return { 
             play: nonTwoPlays[0], 
-            reason: "This breaks up one of your potential sets, but it's the most efficient way to stay in this round." 
+            reason: "This breaks up one of your potential sets, but it's the only way to beat the current play without using a 2." 
         };
     }
 
     // Priority 3: Using a 2 (The Hammer)
     if (twoPlays.length > 0) {
         const currentTop = currentPlay ? getTopCard(currentPlay) : null;
+        // Only use 2 if the table is high (A or 2) or we are almost out of cards
         if (currentTop && (currentTop.rank === 'A' || currentTop.rank === '2' || hand.length < 5)) {
             twoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
             return { 
                 play: twoPlays[0], 
                 reason: "Using a 2 here is a strong move to seize control of the game." 
             };
-        } else {
-            return { 
-                play: null, 
-                reason: "You could use a 2, but it's better to save your 2s for more dangerous high cards like Aces." 
-            };
         }
     }
 
-  return { play: null, reason: "Passing is the best strategic move here to keep your hand strong." };
+    return { play: null, reason: "Passing is the best strategic move here to keep your hand strong." };
 }
 
 module.exports = { getBotPlay, getRandomBotName, calculateBestMove };
