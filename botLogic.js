@@ -358,137 +358,102 @@ function getBotPlay(hand, currentPlay) {
 function calculateBestMove(hand, currentPlay) {
     const allValid = getAllValidPlays(hand, currentPlay);
 
-    // If no valid plays, return immediately 
-    // (Prevents trying to sort/filter an empty array)
     if (!allValid || allValid.length === 0) {
-        return { 
-            play: null, 
-            reason: "You can't beat the current play. Better to pass and wait for the next opening." 
-        };
+        return { play: null, reason: "You can't beat the current play. Better to pass." };
     }
 
-    // WIN CONDITION: If playing a valid move finishes your hand, DO IT.
-    // This prevents the "Conservative" logic from holding back when you can win.
+    // WIN CONDITION
     const winningPlay = allValid.find(p => p.length === hand.length);
     if (winningPlay) {
-        return {
-            play: winningPlay,
-            reason: "This is your last set of cards! Play it now to win the game! 🏆"
-        };
+        return { play: winningPlay, reason: "Last cards! Play them to win! 🏆" };
     }
 
     const isLeading = currentPlay === null;
     const protectedValues = getProtectedValues(hand);
 
-    // 1. LEADING STRATEGY (When it's your turn to start)
+    // --- HELPER: Identify Bomb Cards to avoid breaking them ---
+    const bombCards = new Set();
+    allValid.filter(p => isBomb(p)).forEach(bomb => {
+        bomb.forEach(card => bombCards.add(card.value));
+    });
+
+    // --- HELPER: Does this play leave a "lonely" card behind? ---
+    const leavesOrphan = (play, currentHand) => {
+        const type = getPlayType(play);
+        if (type === 'sequence' || type === 'bomb') return false;
+        const rank = play[0].rank;
+        const totalOfRankInHand = currentHand.filter(c => c.rank === rank).length;
+        return totalOfRankInHand > play.length;
+    };
+
+    // 1. LEADING STRATEGY
     if (isLeading) {
-        // Priority 1: Dump long sequences first to get rid of cards fast
+        // Priority 1: Sequences
         const sequences = allValid.filter(p => getPlayType(p) === 'sequence');
         if (sequences.length > 0) {
             sequences.sort((a, b) => b.length - a.length);
-            return { 
-                play: sequences[0], 
-                reason: `Opening with your longest sequence (${sequences[0].length} cards) is a great way to thin out your hand quickly.` 
-            };
+            return { play: sequences[0], reason: "Opening with a sequence thins your hand fast." };
         }
 
-        // Priority 2: Play groups (Triples/Pairs). 
-        const groups = allValid.filter(p => ['triple', 'pair'].includes(getPlayType(p)));
+        // Priority 2: Groups (Triples > Pairs)
+        const groups = allValid.filter(p => 
+            ['triple', 'pair'].includes(getPlayType(p)) && !p.some(c => bombCards.has(c.value))
+        );
         if (groups.length > 0) {
             groups.sort((a, b) => {
                 const valA = getTopCard(a).value;
                 const valB = getTopCard(b).value;
-                if (valA !== valB) return valA - valB; // Primary sort: lowest value
-                return b.length - a.length; // Secondary sort: LARGEST group (3 cards > 2 cards)
+                if (valA !== valB) return valA - valB;
+                return b.length - a.length; // PREFER TRIPLE OVER PAIR
             });
-
-            return { 
-                play: groups[0], 
-                reason: `Starting with your ${getPlayType(groups[0])} is efficient and keeps your hand organized.` 
-            };
+            return { play: groups[0], reason: `Starting with a ${getPlayType(groups[0])} is efficient.` };
         }
 
-        // Priority 3: Play the lowest "unprotected" single
-        const safeSingles = allValid.filter(p => isSingle(p) && !protectedValues.has(p[0].value));
+        // Priority 3: Singles
+        const safeSingles = allValid.filter(p => isSingle(p) && !protectedValues.has(p[0].value) && !bombCards.has(p[0].value));
         if (safeSingles.length > 0) {
             safeSingles.sort((a, b) => a[0].value - b[0].value);
-            return { 
-                play: safeSingles[0], 
-                reason: "Starting with a low single lets you feel out what high cards your opponents are holding." 
-            };
+            return { play: safeSingles[0], reason: "Starting with a low single feels out the room." };
         }
-
-        // Fallback
-        return { play: allValid[0], reason: "This is your lowest available move to start the round." };
+        return { play: allValid[0], reason: "Lowest available move." };
     }
 
-    // 2. FOLLOWING STRATEGY (Beating someone else)
-    
-    // --- HELPER: Does this play leave a "lonely" card of the same rank behind? ---
-    const leavesOrphan = (play, currentHand) => {
-        const type = getPlayType(play);
-        if (type === 'sequence' || type === 'bomb') return false; // Don't apply to complex sets
-        
-        const rank = play[0].rank;
-        const totalOfRankInHand = currentHand.filter(c => c.rank === rank).length;
-        
-        // If I play 2 cards (pair) but I have 3 of that rank in hand, I'm orphaning one 3.
-        return totalOfRankInHand > play.length;
-    };
-
-    // -- BOMB LOGIC: Check if we should blow up a 2 --
+    // 2. FOLLOWING STRATEGY
     const typeOnTable = currentPlay ? getPlayType(currentPlay) : null;
     const cardOnTable = currentPlay ? getTopCard(currentPlay) : null;
 
-    if (typeOnTable === 'single' && cardOnTable && cardOnTable.rank === '2') {
+    // Bomb check
+    if (typeOnTable === 'single' && cardOnTable?.rank === '2') {
         const bombs = allValid.filter(p => isBomb(p));
         if (bombs.length > 0) {
             bombs.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
-            return {
-                play: bombs[0],
-                reason: "BOMBS AWAY! 💣 Using a bomb to take out a 2 wins you the lead."
-            };
+            return { play: bombs[0], reason: "BOMBS AWAY! 💣" };
         }
     }
 
-    // Separate 2s
     const twoPlays = allValid.filter(p => p.some(c => c.rank === '2'));
     const nonTwoPlays = allValid.filter(p => p.every(c => c.rank !== '2'));
 
-    // Priority 1: Use a play that DOES NOT orphan a card and isn't a 2
+    // Priority 1: Follow without orphaning cards
     const bestFollows = nonTwoPlays.filter(p => !leavesOrphan(p, hand));
-    
     if (bestFollows.length > 0) {
         bestFollows.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
-        return { 
-            play: bestFollows[0], 
-            reason: `This is your most efficient move to beat the table without breaking up your sets.` 
-        };
+        return { play: bestFollows[0], reason: "Beat the table while keeping your sets together." };
     }
 
-    // Priority 2: If we HAVE to break a combo (orphan a card) to stay in, pick the lowest
+    // Priority 2: Break a set if necessary
     if (nonTwoPlays.length > 0) {
         nonTwoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
-        return { 
-            play: nonTwoPlays[0], 
-            reason: "This breaks up one of your potential sets, but it's the only way to beat the current play without using a 2." 
-        };
+        return { play: nonTwoPlays[0], reason: "Breaks a set, but keeps you in the round." };
     }
 
-    // Priority 3: Using a 2 (The Hammer)
-    if (twoPlays.length > 0) {
-        const currentTop = currentPlay ? getTopCard(currentPlay) : null;
-        // Only use 2 if the table is high (A or 2) or we are almost out of cards
-        if (currentTop && (currentTop.rank === 'A' || currentTop.rank === '2' || hand.length < 5)) {
-            twoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
-            return { 
-                play: twoPlays[0], 
-                reason: "Using a 2 here is a strong move to seize control of the game." 
-            };
-        }
+    // Priority 3: The Hammer (2s)
+    if (twoPlays.length > 0 && (cardOnTable?.rank === 'A' || cardOnTable?.rank === '2' || hand.length < 5)) {
+        twoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+        return { play: twoPlays[0], reason: "Using a 2 to seize control." };
     }
 
-    return { play: null, reason: "Passing is the best strategic move here to keep your hand strong." };
+    return { play: null, reason: "Better to pass and save your strength." };
 }
 
 module.exports = { getBotPlay, getRandomBotName, calculateBestMove };
