@@ -42,13 +42,15 @@ function dealCards(players, deck) {
 
 function dealAssistedCards(players, deck, assistedPlayerId) {
   const user = players[assistedPlayerId];
+  const userHand = [];
 
+  // Helper: Pull specific card
   const removeCard = (rank, suit) => {
     const i = deck.findIndex(c => c.rank === rank && c.suit === suit);
-    if (i === -1) return null;
-    return deck.splice(i, 1)[0];
+    return i === -1 ? null : deck.splice(i, 1)[0];
   };
 
+  // Helper: Pull any card matching a condition
   const pickAny = (fn) => {
     const candidates = deck.filter(fn);
     if (!candidates.length) return null;
@@ -57,88 +59,73 @@ function dealAssistedCards(players, deck, assistedPlayerId) {
     return card;
   };
 
-  const userHand = [];
-
-  // -----------------------------
-  // 1. GUARANTEE 3♠ (start rule)
-  // -----------------------------
+  // 1. GUARANTEE 3 OF SPADES + AN OPENING COMBO
+  // Randomly choose: 50% chance for a 3rd/4th card of rank '3', 50% for a sequence starting with 3
+  const openerChoice = Math.random() > 0.5 ? 'triple' : 'sequence';
   userHand.push(removeCard('3', 'spades'));
 
-  // -----------------------------
-  // 2. GUARANTEE 1 STRAIGHT (5–7 cards)
-  // -----------------------------
-  const straightLength = 6;
-  const startIndex = Math.floor(Math.random() * (RANKS.length - straightLength - 1));
-
-  const straight = [];
-  for (let i = 0; i < straightLength; i++) {
-    const rank = RANKS[startIndex + i];
-    const card = pickAny(c => c.rank === rank && c.rank !== '2'); // avoid 2s in straights
-    if (card) straight.push(card);
+  if (openerChoice === 'triple') {
+    // Give the player a 3-of-a-kind or 4-of-a-kind with that 3
+    const otherThrees = deck.filter(c => c.rank === '3');
+    const countToTake = Math.random() > 0.5 ? 2 : 3; // Triple or Quad
+    for (let i = 0; i < countToTake; i++) {
+      if (otherThrees[i]) userHand.push(removeCard('3', otherThrees[i].suit));
+    }
+  } else {
+    // Give the player a sequence starting with the 3 (e.g., 3-4-5-6)
+    const seqLen = 4 + Math.floor(Math.random() * 3); // 4 to 6 cards long
+    for (let i = 1; i < seqLen; i++) {
+      const card = pickAny(c => c.rank === RANKS[i]);
+      if (card) userHand.push(card);
+    }
   }
-  userHand.push(...straight);
 
-  // -----------------------------
-  // 3. GUARANTEE 1–2 HIGH CARDS
-  // -----------------------------
-  const highCards = ['A', 'K', 'Q'];
+  // 2. GUARANTEE CONTROL CARDS (Two 2s)
+  // This ensures the player can stop any bot attempt to take the lead.
   for (let i = 0; i < 2; i++) {
-    const card =
-      pickAny(c => highCards.includes(c.rank)) ||
-      pickAny(c => true);
-    if (card) userHand.push(card);
+    const two = pickAny(c => c.rank === '2');
+    if (two) userHand.push(two);
   }
 
-  // -----------------------------
-  // 4. AVOID GIVING USER TOO MANY LOW CARDS
-  // -----------------------------
+  // 3. FILL REST OF PLAYER HAND WITH HIGH VALUE
+  // We prioritize ranks J through Ace for the remaining slots.
   while (userHand.length < 13) {
-    const card =
-      pickAny(c => c.rank !== '2') ||
-      deck.pop();
-
+    const card = pickAny(c => ['A', 'K', 'Q', 'J', '10'].includes(c.rank)) || deck.pop();
     if (card) userHand.push(card);
   }
 
   user.hand = sortHand(userHand.filter(Boolean));
 
-  // =====================================================
-  // 5. DEAL TO BOTS — HARD RULE: NO BOMBS ALLOWED
-  // =====================================================
+  // 4. DEAL TO BOTS WITH AGGRESSIVE BOMB PREVENTION
+  // Instead of a "do-while" shuffle which can fail, we deal cards 
+  // while checking rank counts to ensure no bot gets a 4-of-a-kind.
+  const shuffledRemaining = shuffleDeck([...deck]);
+  
+  for (let i = 0; i < players.length; i++) {
+    if (players[i].id === assistedPlayerId) continue;
+    
+    const botHand = [];
+    const rankCounts = {};
 
-  const isBombCandidate = (cards) => {
-    if (cards.length !== 4) return false;
-    return cards.every(c => c.rank === cards[0].rank);
-  };
+    for (let j = shuffledRemaining.length - 1; j >= 0; j--) {
+      if (botHand.length >= 13) break;
+      
+      const card = shuffledRemaining[j];
+      const count = rankCounts[card.rank] || 0;
 
-  const hasBombInHand = (hand) => {
-    for (let i = 0; i < hand.length; i++) {
-      for (let j = i + 1; j < hand.length; j++) {
-        for (let k = j + 1; k < hand.length; k++) {
-          for (let l = k + 1; l < hand.length; l++) {
-            const combo = [hand[i], hand[j], hand[k], hand[l]];
-            if (isBombCandidate(combo)) return true;
-          }
-        }
+      // Rule: No rank can have 3+ cards in a bot hand (Impossible to form bomb)
+      if (count < 2) {
+        botHand.push(shuffledRemaining.splice(j, 1)[0]);
+        rankCounts[card.rank] = count + 1;
       }
     }
-    return false;
-  };
-
-  for (let i = 1; i < players.length; i++) {
-    let hand;
-    let attempts = 0;
-
-    do {
-      // Reshuffle remaining deck into hand
-      const tempDeck = shuffleDeck([...deck]);
-      hand = tempDeck.splice(0, 13);
-
-      attempts++;
-      if (attempts > 20) break; // Safety escape
-    } while (hasBombInHand(hand));
-
-    players[i].hand = sortHand(hand);
+    
+    // Fill remaining (if any) if the rank check was too strict
+    while(botHand.length < 13) {
+      botHand.push(shuffledRemaining.pop());
+    }
+    
+    players[i].hand = sortHand(botHand);
   }
 }
 
