@@ -755,6 +755,14 @@ io.on('connection', (socket) => {
         const botResult = replaceWithBot(code, player.id);
         if (!botResult) return;
 
+        const humanPlayers = currentRoom.players.filter(p => !p.isBot && p.status === 'connected');
+  
+        if (humanPlayers.length === 0) {
+          logActivity("Cyn has fully assimilated Room ${code}. Terminating session.");
+          closeRoom(code); // Clean up the memory/room
+          return;
+        }
+
         broadcastGameState(code);
 
         io.to(code).emit('player_joined', {
