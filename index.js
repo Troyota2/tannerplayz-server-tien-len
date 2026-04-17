@@ -711,52 +711,64 @@ io.on('connection', (socket) => {
     const result = disconnectPlayer(socket.id);
     if (result) {
       const { code, room, player } = result;
+      // Capture name immediately
+      const originalNameBeforeBot = player.name;
+
       io.to(code).emit('player_joined', {
         players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
         hostId: room.hostId
       });
-      logActivity(`${player.name} disconnected from room ${maskCode(code)}`);
+      
+      // Use frozen name here
+      logActivity(`${originalNameBeforeBot} disconnected from room ${maskCode(code)}`);
 
       setTimeout(() => {
         const currentRoom = getRoom(code);
         if (!currentRoom) return;
+        
         if (!currentRoom.started) {
-          // In the lobby, just remove the player slot so someone else can join
           const index = currentRoom.players.findIndex(p => p.id === player.id);
-          if (index === -1) return; // Already removed or reconnected
+          if (index === -1) return;
           const currentPlayer = currentRoom.players[index];
-          if (currentPlayer.status === 'connected') return; // They reconnected
+          if (currentPlayer.status === 'connected') return;
+          
           currentRoom.players.splice(index, 1);
           if (currentRoom.players.length === 0) {
             closeRoom(code);
             return;
           }
           if (currentRoom.hostId === player.id) promoteHost(code);
+          
           io.to(code).emit('player_joined', {
             players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
             hostId: currentRoom.hostId
           });
-          logActivity(`${player.name} removed from lobby ${maskCode(code)} after disconnect`);
+          
+          // Use frozen name here too
+          logActivity(`${originalNameBeforeBot} removed from lobby ${maskCode(code)} after timeout`);
           return;
         }
-        // In-game: replace with a bot if they don't reconnect in time
+
         const currentPlayer = currentRoom.players.find(p => p.id === player.id);
         if (!currentPlayer || currentPlayer.status === 'connected') return;
 
-        const result = replaceWithBot(code, player.id);
-        if (!result) return;
+        const botResult = replaceWithBot(code, player.id);
+        if (!botResult) return;
+
+        broadcastGameState(code);
 
         io.to(code).emit('player_joined', {
           players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
           hostId: currentRoom.hostId
         });
-        io.to(code).emit('bot_replaced_player', {
-          originalName: player.name,
-          botName: result.player.name
-        });
-        logActivity(`${player.name} replaced by bot ${result.player.name} in room ${maskCode(code)}`);
 
-        // If it's now the bot's turn, kick off bot turns
+        io.to(code).emit('bot_replaced_player', {
+          originalName: originalNameBeforeBot,
+          botName: botResult.player.name
+        });
+
+        logActivity(`${originalNameBeforeBot} replaced by bot ${botResult.player.name} in room ${maskCode(code)}`);
+
         triggerBotTurns(code, broadcastGameState);
       }, 30 * 1000);
     }
