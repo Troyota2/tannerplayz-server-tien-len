@@ -647,6 +647,7 @@ io.on('connection', (socket) => {
         playerSocket.emit('game_started', {
           hand: result.gameState.players[player.id].hand,
           currentPlayerIndex: result.gameState.currentPlayerIndex,
+          hasStarterCard: result.gameState.players[player.id].hand.some(c => c.rank === '3' && c.suit === 'spades'),
           turnOrder: result.gameState.turnOrder,
           players: room.players.map(p => ({
             id: p.id,

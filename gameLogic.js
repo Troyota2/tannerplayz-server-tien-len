@@ -331,9 +331,55 @@ function playTurn(game, cards) {
 }
 
 function validatePlay(game, cards) {
-  if(getPlayType(cards) === null) return "Not a valid combination";
-  if(game.currentPlay !== null && !beats(cards, game.currentPlay)) return "Play does not beat current play";
-  return null;
+  const type = getPlayType(cards);
+  const isOpeningMove = game.currentPlay === null && game.players.every(p => p.hand.length === 13);
+  
+  // --- 1. COMBO STRUCTURE CHECKS ---
+  if (type === null) {
+    // Check for sequence of 2
+    if (cards.length === 2) {
+      const diff = Math.abs(RANKS.indexOf(cards[0].rank) - RANKS.indexOf(cards[1].rank));
+      if (diff === 1) return "Sequences must be at least 3 cards";
+    }
+    // Check for sequence including a 2
+    if (cards.length >= 3 && cards.some(c => c.rank === '2')) {
+      return "Sequences cannot include 2's";
+    }
+    return "Must be a legal play (See Legal Plays for details)";
+  }
+
+  // --- 2. FORCING THE 3 OF SPADES ---
+  if (isOpeningMove) {
+    const has3Spades = cards.some(c => c.rank === '3' && c.suit === 'spades');
+    if (!has3Spades) return "The first play must include the 3 of Spades";
+  }
+
+  // --- 3. MATCHING & BOMB LOGIC (Using beats) ---
+  if (game.currentPlay !== null) {
+    const currentIsBomb = isBomb(game.currentPlay);
+    const currentIs2 = (isSingle(game.currentPlay) || isPair(game.currentPlay) || isTriple(game.currentPlay)) && game.currentPlay[0].rank === '2';
+
+    if (!beats(cards, game.currentPlay)) {
+      // If they tried to play a bomb but it failed
+      if (isBomb(cards)) {
+        if (!currentIs2 && !currentIsBomb) {
+          return "Bombs can only be played on 2's or weaker bombs";
+        }
+        return "That bomb isn't strong enough for this play";
+      }
+
+      // If they tried to play a normal combo that doesn't match/beat
+      const currentType = getPlayType(game.currentPlay);
+      if (type !== currentType) {
+        if (currentType === 'sequence') return `Must be a sequence of ${game.currentPlay.length}`;
+        return `Must play a ${currentType} to match the table`;
+      }
+      
+      return "Your cards aren't high enough";
+    }
+  }
+
+  return null; // Valid play!
 }
 
 module.exports = { initializeGameState, playTurn, getPlayType, beats, isBomb, isSingle, validatePlay, getTopCard };

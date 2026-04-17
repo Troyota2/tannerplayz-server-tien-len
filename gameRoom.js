@@ -75,15 +75,35 @@ function startGame(code, isPractice) {
 function handlePlay(code, socketId, cards) {
   const room = rooms[code];
   if (!room || !room.gameState) return { error: 'Game not found' };
+  
   const player = room.players.find(p => p.socketId === socketId);
   if (!player) return { error: 'Player not found' };
-  if (room.gameState.turnOrder[room.gameState.currentPlayerIndex] !== player.id) return { error: 'Not your turn' };
+  
+  // Turn check
+  if (room.gameState.turnOrder[room.gameState.currentPlayerIndex] !== player.id) {
+    return { error: 'Not your turn' };
+  }
+
+  // VALIDATION PHASE
+  // Pass plays (cards === null) are always valid as long as it's the player's turn 
+  // and they aren't leading the set.
   if (cards !== null) {
     const validationError = validatePlay(room.gameState, cards);
-    if (validationError) return { error: validationError };
+    if (validationError) {
+      // This returns the human-readable string (e.g., "Must include 3 of Spades")
+      return { error: validationError };
+    }
+  } else {
+    // Basic pass validation: You cannot pass if you are the one who started the round
+    if (room.gameState.currentPlay === null) {
+      return { error: "You must lead the round - you cannot pass." };
+    }
   }
+
+  // EXECUTION PHASE
   const success = playTurn(room.gameState, cards);
-  if (!success) return { error: 'Invalid play' };
+  if (!success) return { error: 'Invalid play logic' };
+
   return { success: true, gameState: room.gameState };
 }
 
@@ -271,23 +291,33 @@ function triggerBotTurns(code, onStateUpdate) {
 
   if (!currentPlayer || !currentPlayer.isBot) return;
 
-  // Small delay so bot turns don't feel instant
   setTimeout(() => {
     const gs = room.gameState;
     if (!gs || gs.gameOver) return;
 
     const botPlayer = gs.players[currentPlayerId];
-    const decision = room.perfectBotPlays 
+    
+    // Bots use the core logic to decide
+    let decision = room.perfectBotPlays 
       ? calculateBestMove(botPlayer.hand, gs.currentPlay).play 
       : getBotPlay(botPlayer.hand, gs.currentPlay);
 
-    const success = playTurn(gs, decision);
-    if (!success) playTurn(gs, null);
-    onStateUpdate(code);
+    // EMERGENCY CHECK: If it's the first turn and the bot's logic didn't pick the 3 of Spades,
+    // we force it to play the 3 of Spades as a single to prevent the game from freezing.
+    const isFirstTurn = gs.currentPlay === null && gs.players.every(p => p.hand.length === 13);
+    if (isFirstTurn && decision) {
+       const has3S = decision.some(c => c.rank === '3' && c.suit === 'spades');
+       if (!has3S) {
+         decision = [botPlayer.hand.find(c => c.rank === '3' && c.suit === 'spades')];
+       }
+    }
 
-    // Recurse in case the next player is also a bot
+    const success = playTurn(gs, decision);
+    if (!success) playTurn(gs, null); // Force a pass if something went wrong
+    
+    onStateUpdate(code);
     triggerBotTurns(code, onStateUpdate);
-  }, 1200); // 1.2 second delay between bot turns
+  }, 1200);
 }
 
 function getSuggestedPlay(code, playerId) {

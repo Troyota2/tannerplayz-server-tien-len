@@ -235,7 +235,16 @@ function getPassRate(handSize) {
 //   15% — dump the longest available sequence (sheds cards fast)
 //
 // This makes bots feel like real players who mix up their leading style.
-function chooseLeadingPlay(allValid) {
+function chooseLeadingPlay(allValid, isOpeningMove = false) {
+    // If it's the very first move of the game, force the bot to lead with the 3 of Spades (or a combo that includes it)
+    if (isOpeningMove) {
+        const starterPlays = allValid.filter(p => p.some(c => c.rank === '3' && c.suit === 'spades'));
+        // Pick the longest combo (like a sequence) that includes the 3 of spades;
+        // Fallback to single 3 of spades if no combos exist.
+        starterPlays.sort((a, b) => b.length - a.length);
+        return starterPlays[0];
+    }
+
     // Separate play types for targeted selection
     const sequences = allValid.filter(p => getPlayType(p) === 'sequence');
     const nonBombs = allValid.filter(p => {
@@ -297,6 +306,7 @@ function chooseLeadingPlay(allValid) {
 //      If following: pick the lowest-value play, tiebreaking toward more cards
 function getBotPlay(hand, currentPlay) {
     const isLeading = currentPlay === null;
+    const isOpeningMove = isLeading && hand.length === 13;
 
     // Step 1 — dynamic pass rate based on how many cards the bot has left
     if (!isLeading && Math.random() < getPassRate(hand.length)) return null;
@@ -304,6 +314,10 @@ function getBotPlay(hand, currentPlay) {
     // Step 2 — find everything that beats the current play
     const allValid = getAllValidPlays(hand, currentPlay);
     if (allValid.length === 0) return null;
+
+    if (isLeading) {
+        return chooseLeadingPlay(allValid, isOpeningMove);
+    }
 
     // Step 3 — split into bombs and normal plays
     const bombs = allValid.filter(p => {
@@ -346,7 +360,7 @@ function getBotPlay(hand, currentPlay) {
     // Step 6 — leading vs. following strategy
     if (isLeading) {
         // Mix up the leading style so bots feel less robotic
-        return chooseLeadingPlay(pool);
+        return chooseLeadingPlay(pool, isOpeningMove);
     }
 
     // Following: pick the lowest-value play, tiebreaking toward more cards
@@ -379,7 +393,21 @@ function calculateBestMove(hand, currentPlay) {
     }
 
     const isLeading = currentPlay === null;
+    const isOpeningMove = isLeading && hand.length === 13;
     const protectedValues = getProtectedValues(hand);
+
+    if (isOpeningMove) {
+        const starterPlays = allValid.filter(p => p.some(c => c.rank === '3' && c.suit === 'spades'));
+        starterPlays.sort((a, b) => b.length - a.length);
+        const bestStart = starterPlays[0];
+        
+        return { 
+            play: bestStart, 
+            reason: bestStart.length > 1 
+                ? "Start strong! This combo plays your 3 of Spades and thins your hand." 
+                : "You must lead with the 3 of Spades to start the game."
+        };
+    }
 
     // --- HELPER: Identify Bomb Cards to avoid breaking them ---
     const bombCards = new Set();
