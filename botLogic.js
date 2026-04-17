@@ -348,4 +348,106 @@ function getBotPlay(hand, currentPlay) {
     return pool[0];
 }
 
-module.exports = { getBotPlay, getRandomBotName };
+// ---- SUGGESTION DECISION ----
+// The main function called each time it's the player's turn in an assisted practice match.
+// Takes the player's current hand and whatever is on the table, and returns a play as well
+// as a reason why the player should make that play.
+function calculateBestMove(hand, currentPlay) {
+  const allValid = getAllValidPlays(hand, currentPlay);
+
+  if (allValid.length === 0) {
+    return { 
+      play: null, 
+      reason: "You don't have anything that can beat the current play. You'll have to pass." 
+    };
+  }
+
+  const isLeading = currentPlay === null;
+  const protectedValues = getProtectedValues(hand);
+
+  // 1. LEADING STRATEGY (When it's your turn to start)
+  if (isLeading) {
+    // Priority 1: Dump long sequences first to get rid of cards fast
+    const sequences = allValid.filter(p => getPlayType(p) === 'sequence');
+    if (sequences.length > 0) {
+      sequences.sort((a, b) => b.length - a.length);
+      return { 
+        play: sequences[0], 
+        reason: `Opening with your longest sequence (${sequences[0].length} cards) is a great way to thin out your hand quickly.` 
+      };
+    }
+
+    // Priority 2: Play low triples or pairs that are already "connected"
+    const groups = allValid.filter(p => ['triple', 'pair'].includes(getPlayType(p)));
+    if (groups.length > 0) {
+      groups.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+      return { 
+        play: groups[0], 
+        reason: `Starting with a low ${getPlayType(groups[0])} keeps your high cards safe while forcing others to use their pairs.` 
+      };
+    }
+
+    // Priority 3: Play the lowest "unprotected" single
+    const safeSingles = allValid.filter(p => isSingle(p) && !protectedValues.has(p[0].value));
+    if (safeSingles.length > 0) {
+      safeSingles.sort((a, b) => a[0].value - b[0].value);
+      return { 
+        play: safeSingles[0], 
+        reason: "Starting with a low single lets you feel out what high cards your opponents are holding." 
+      };
+    }
+
+    // Fallback
+    return { play: allValid[0], reason: "This is your lowest available move to start the round." };
+  }
+
+  // 2. FOLLOWING STRATEGY (Beating someone else)
+  
+  // Separate 2s from the valid plays to avoid wasting them
+  const twoPlays = allValid.filter(p => p.some(c => c.rank === '2'));
+  const nonTwoPlays = allValid.filter(p => p.every(c => c.rank !== '2'));
+
+  // Priority 1: Use the lowest possible card that isn't a 2 and doesn't break a combo
+  const safeFollows = nonTwoPlays.filter(p => 
+    getPlayType(p) !== 'single' || !protectedValues.has(p[0].value)
+  );
+
+  if (safeFollows.length > 0) {
+    safeFollows.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+    return { 
+      play: safeFollows[0], 
+      reason: `This beats the current play with your lowest viable ${getPlayType(safeFollows[0])}, saving your power cards for later.` 
+    };
+  }
+
+  // Priority 2: If we have to break a combo to win the lead, check if it's worth it
+  if (nonTwoPlays.length > 0) {
+    nonTwoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+    return { 
+      play: nonTwoPlays[0], 
+      reason: "This breaks up one of your potential sets, but it's the most efficient way to stay in this round." 
+    };
+  }
+
+  // Priority 3: Using a 2 (The Hammer)
+  if (twoPlays.length > 0) {
+    // If the opponent played a very high card (Ace) or another 2
+    const currentTop = getTopCard(currentPlay);
+    if (currentTop.rank === 'A' || currentTop.rank === '2' || hand.length < 5) {
+      twoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+      return { 
+        play: twoPlays[0], 
+        reason: "Using a 2 here is a strong move to seize control of the game." 
+      };
+    } else {
+      return { 
+        play: null, 
+        reason: "You could use a 2, but it's better to save your 2s for more dangerous high cards like Aces." 
+      };
+    }
+  }
+
+  return { play: null, reason: "Passing is the best strategic move here to keep your hand strong." };
+}
+
+module.exports = { getBotPlay, getRandomBotName, calculateBestMove };

@@ -1,5 +1,5 @@
 const { initializeGameState, playTurn, validatePlay } = require('./gameLogic');
-const { getBotPlay, getRandomBotName } = require('./botLogic');
+const { getBotPlay, getRandomBotName, calculateBestMove } = require('./botLogic');
 
 
 const rooms = {}; // All active game rooms
@@ -302,9 +302,9 @@ function getSuggestedPlay(code, playerId) {
   const handCopy = [...playerState.hand];
   const currentPlayCopy = gs.currentPlay ? [...gs.currentPlay] : null;
 
-  const suggested = getBotPlay(handCopy, currentPlayCopy);
+  const suggested = calculateBestMove(handCopy, currentPlayCopy);
 
-  return { success: true, play: suggested };
+  return { success: true, play: suggested.play, reason: suggested.reason };
 }
 
 module.exports = { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay };
