@@ -198,11 +198,21 @@ function reconnectPlayer(token, newSocketId) {
   for (const code in rooms) {
     const room = rooms[code];
     const player = room.players.find(p => p.reconnectToken === token);
+    
     if (player) {
-      // If the game is already over, don't allow reconnection.
-      if (room.gameState && room.gameState.gameOver) {
-        return null;
+      if (room.gameState && room.gameState.gameOver) return null;
+
+      // --- THE LOGIC STARTS HERE ---
+      if (player.isBot) {
+        player.isBot = false;
+        
+        // Restore the original name (removing the .cyn suffix)
+        if (player.originalName) {
+          player.name = player.originalName;
+        }
       }
+      // --- THE LOGIC ENDS HERE ---
+
       player.socketId = newSocketId;
       player.status = 'connected';
       return { code, room, player };
@@ -250,16 +260,16 @@ function replaceWithBot(code, playerId) {
   const player = room.players.find(p => p.id === playerId);
   if (!player) return null;
 
-  const usedNames = room.players.map(p => p.name);
-  const originalName = player.name; // save BEFORE overwriting
-  const botName = getRandomBotName(usedNames);
-
-  player.replacedPlayerName = originalName;
-  player.name = botName;
-  player.socketId = null;
-  player.status = 'connected';
-  player.reconnectToken = null;
+  // 1. DO NOT set player.reconnectToken = null (Removed that line)
+  
+  // 2. Mark as bot and set status
   player.isBot = true;
+  player.status = 'connected'; 
+  player.socketId = null; 
+  
+  // 3. Update the name with the .cyn suffix
+  player.originalName = player.name; 
+  player.name = `${player.name}.cyn`; 
 
   return { room, player };
 }

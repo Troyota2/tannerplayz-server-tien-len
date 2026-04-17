@@ -396,7 +396,13 @@ app.get('/tien-len', (req, res) => {
     <div class="panel-body">
       ${recentLog.length ? recentLog.map(e => `
         <div class="row">
-          <span class="log-time">${new Date(e.time).toLocaleTimeString('en-US', { hour12: true })}</span>
+          <span class="log-time">${new Date(e.time).toLocaleTimeString('en-US', { 
+            hour: '2-digit', 
+            minute: '2-digit', 
+            second: '2-digit',
+            hour12: true, 
+            timeZone: 'America/New_York' 
+          })}</span>
           <span>${e.msg}</span>
         </div>`).join('') : '<p class="empty">No recent activity</p>'}
     </div>
@@ -830,10 +836,14 @@ function broadcastGameState(code) {
           name: p.name,
           cardCount: gameState.players[p.id].hand.length,
           isBot: p.isBot || false,
+          status: p.status,
           passed: gameState.players[p.id].passed
         })),
         gameOver: gameState.gameOver,
-        winner: gameState.winner ? { name: gameState.winner.name, id: gameState.winner.id } : null
+        winner: gameState.winner ? { 
+          name: room.players.find(p => p.id === gameState.winner.id)?.name || gameState.winner.name, 
+          id: gameState.winner.id 
+        } : null
       });
     }
   });
