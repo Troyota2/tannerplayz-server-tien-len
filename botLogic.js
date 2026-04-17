@@ -355,10 +355,22 @@ function getBotPlay(hand, currentPlay) {
 function calculateBestMove(hand, currentPlay) {
   const allValid = getAllValidPlays(hand, currentPlay);
 
-  if (allValid.length === 0) {
+  // If no valid plays, return immediately 
+  // (Prevents trying to sort/filter an empty array)
+  if (!allValid || allValid.length === 0) {
     return { 
       play: null, 
-      reason: "You don't have anything that can beat the current play. You'll have to pass." 
+      reason: "You can't beat the current play. Better to pass and wait for the next opening." 
+    };
+  }
+
+  // WIN CONDITION: If playing a valid move finishes your hand, DO IT.
+  // This prevents the "Conservative" logic from holding back when you can win.
+  const winningPlay = allValid.find(p => p.length === hand.length);
+  if (winningPlay) {
+    return {
+      play: winningPlay,
+      reason: "This is your last card! Play it now to win the game! 🏆"
     };
   }
 
