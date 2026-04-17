@@ -432,7 +432,7 @@ function calculateBestMove(hand, currentPlay) {
         const safeSingles = allValid.filter(p => isSingle(p) && !protectedValues.has(p[0].value) && !bombCards.has(p[0].value));
         if (safeSingles.length > 0) {
             safeSingles.sort((a, b) => a[0].value - b[0].value);
-            return { play: safeSingles[0], reason: "Starting with a low single feels out the room." };
+            return { play: safeSingles[0], reason: "Starting with a low single helps test the waters." };
         }
         return { play: allValid[0], reason: "Lowest available move." };
     }
@@ -468,7 +468,7 @@ function calculateBestMove(hand, currentPlay) {
     // The Hammer (2s)
     if (twoPlays.length > 0 && (tableRank === 'A' || tableRank === '2' || hand.length < 5)) {
         twoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
-        return { play: twoPlays[0], reason: "Using a 2 to seize control." };
+        return { play: twoPlays[0], reason: "Using 2's to seize control." };
     }
 
     return { play: null, reason: "Better to pass and save your strength." };
