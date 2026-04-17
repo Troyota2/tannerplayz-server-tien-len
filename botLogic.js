@@ -397,19 +397,30 @@ function calculateBestMove(hand, currentPlay) {
             return { play: sequences[0], reason: "Opening with a sequence thins your hand fast." };
         }
 
-        const groups = allValid.filter(p => {
-            const type = getPlayType(p);
-            return (type === 'triple' || type === 'pair') && !p.some(c => bombCards.has(c.value));
-        });
-
         if (groups.length > 0) {
             groups.sort((a, b) => {
+                // 1. Prioritize length (Triple over Pair)
+                if (a.length !== b.length) return b.length - a.length; 
+                
+                // 2. Then prioritize lower value (3s over 10s)
                 const valA = getTopCard(a).value;
                 const valB = getTopCard(b).value;
-                if (valA !== valB) return valA - valB;
-                return b.length - a.length; 
+                return valA - valB;
             });
-            return { play: groups[0], reason: "Starting with a " + getPlayType(groups[0]) + " is efficient." };
+
+            // Double check: Never play a partial set if a full set is available
+            const bestPlay = groups[0];
+            const fullSetInHand = hand.filter(c => c.rank === bestPlay[0].rank);
+            
+            if (fullSetInHand.length > bestPlay.length) {
+                // This ensures if you have three 10s, it doesn't suggest two 10s
+                return { 
+                    play: fullSetInHand, 
+                    reason: `Starting with your triple of ${fullSetInHand[0].rank}s is your strongest lead.` 
+                };
+            }
+
+            return { play: bestPlay, reason: "Starting with a " + getPlayType(bestPlay) + " is efficient." };
         }
 
         const safeSingles = allValid.filter(p => isSingle(p) && !protectedValues.has(p[0].value) && !bombCards.has(p[0].value));
