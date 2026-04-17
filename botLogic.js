@@ -353,112 +353,132 @@ function getBotPlay(hand, currentPlay) {
 // ---- SUGGESTION DECISION ----
 // The main function called each time it's the player's turn in an assisted practice match.
 // Takes the player's current hand and whatever is on the table, and returns a play as well
-// as a reason why the player should make that play.
+// as a reason why the player should make that play. This function may also be used for bots
+// to make a "perfect" bot
 function calculateBestMove(hand, currentPlay) {
-  const allValid = getAllValidPlays(hand, currentPlay);
+    const allValid = getAllValidPlays(hand, currentPlay);
 
-  // If no valid plays, return immediately 
-  // (Prevents trying to sort/filter an empty array)
-  if (!allValid || allValid.length === 0) {
-    return { 
-      play: null, 
-      reason: "You can't beat the current play. Better to pass and wait for the next opening." 
-    };
-  }
-
-  // WIN CONDITION: If playing a valid move finishes your hand, DO IT.
-  // This prevents the "Conservative" logic from holding back when you can win.
-  const winningPlay = allValid.find(p => p.length === hand.length);
-  if (winningPlay) {
-    return {
-      play: winningPlay,
-      reason: "This is your last card! Play it now to win the game! 🏆"
-    };
-  }
-
-  const isLeading = currentPlay === null;
-  const protectedValues = getProtectedValues(hand);
-
-  // 1. LEADING STRATEGY (When it's your turn to start)
-  if (isLeading) {
-    // Priority 1: Dump long sequences first to get rid of cards fast
-    const sequences = allValid.filter(p => getPlayType(p) === 'sequence');
-    if (sequences.length > 0) {
-      sequences.sort((a, b) => b.length - a.length);
-      return { 
-        play: sequences[0], 
-        reason: `Opening with your longest sequence (${sequences[0].length} cards) is a great way to thin out your hand quickly.` 
-      };
+    // If no valid plays, return immediately 
+    // (Prevents trying to sort/filter an empty array)
+    if (!allValid || allValid.length === 0) {
+        return { 
+            play: null, 
+            reason: "You can't beat the current play. Better to pass and wait for the next opening." 
+        };
     }
 
-    // Priority 2: Play low triples or pairs that are already "connected"
-    const groups = allValid.filter(p => ['triple', 'pair'].includes(getPlayType(p)));
-    if (groups.length > 0) {
-      groups.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
-      return { 
-        play: groups[0], 
-        reason: `Starting with a low ${getPlayType(groups[0])} keeps your high cards safe while forcing others to use their pairs.` 
-      };
+    // WIN CONDITION: If playing a valid move finishes your hand, DO IT.
+    // This prevents the "Conservative" logic from holding back when you can win.
+    const winningPlay = allValid.find(p => p.length === hand.length);
+    if (winningPlay) {
+        return {
+            play: winningPlay,
+            reason: "This is your last card! Play it now to win the game! 🏆"
+        };
     }
 
-    // Priority 3: Play the lowest "unprotected" single
-    const safeSingles = allValid.filter(p => isSingle(p) && !protectedValues.has(p[0].value));
-    if (safeSingles.length > 0) {
-      safeSingles.sort((a, b) => a[0].value - b[0].value);
-      return { 
-        play: safeSingles[0], 
-        reason: "Starting with a low single lets you feel out what high cards your opponents are holding." 
-      };
+    const isLeading = currentPlay === null;
+    const protectedValues = getProtectedValues(hand);
+
+    // 1. LEADING STRATEGY (When it's your turn to start)
+    if (isLeading) {
+        // Priority 1: Dump long sequences first to get rid of cards fast
+        const sequences = allValid.filter(p => getPlayType(p) === 'sequence');
+        if (sequences.length > 0) {
+            sequences.sort((a, b) => b.length - a.length);
+            return { 
+                play: sequences[0], 
+                reason: `Opening with your longest sequence (${sequences[0].length} cards) is a great way to thin out your hand quickly.` 
+            };
+        }
+
+        // Priority 2: Play low triples or pairs that are already "connected"
+        const groups = allValid.filter(p => ['triple', 'pair'].includes(getPlayType(p)));
+        if (groups.length > 0) {
+            groups.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+            return { 
+                play: groups[0], 
+                reason: `Starting with a low ${getPlayType(groups[0])} keeps your high cards safe while forcing others to use their pairs.` 
+            };
+        }
+
+        // Priority 3: Play the lowest "unprotected" single
+        const safeSingles = allValid.filter(p => isSingle(p) && !protectedValues.has(p[0].value));
+        if (safeSingles.length > 0) {
+            safeSingles.sort((a, b) => a[0].value - b[0].value);
+            return { 
+                play: safeSingles[0], 
+                reason: "Starting with a low single lets you feel out what high cards your opponents are holding." 
+            };
+        }
+
+        // Fallback
+        return { play: allValid[0], reason: "This is your lowest available move to start the round." };
     }
 
-    // Fallback
-    return { play: allValid[0], reason: "This is your lowest available move to start the round." };
-  }
-
-  // 2. FOLLOWING STRATEGY (Beating someone else)
+    // 2. FOLLOWING STRATEGY (Beating someone else)
   
-  // Separate 2s from the valid plays to avoid wasting them
-  const twoPlays = allValid.filter(p => p.some(c => c.rank === '2'));
-  const nonTwoPlays = allValid.filter(p => p.every(c => c.rank !== '2'));
+    // -- BOMB LOGIC: Check if we should blow up a 2 --
+    const typeOnTable = currentPlay ? getPlayType(currentPlay) : null;
+    const cardOnTable = currentPlay ? getTopCard(currentPlay) : null;
 
-  // Priority 1: Use the lowest possible card that isn't a 2 and doesn't break a combo
-  const safeFollows = nonTwoPlays.filter(p => 
-    getPlayType(p) !== 'single' || !protectedValues.has(p[0].value)
-  );
-
-  if (safeFollows.length > 0) {
-    safeFollows.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
-    return { 
-      play: safeFollows[0], 
-      reason: `This beats the current play with your lowest viable ${getPlayType(safeFollows[0])}, saving your power cards for later.` 
-    };
-  }
-
-  // Priority 2: If we have to break a combo to win the lead, check if it's worth it
-  if (nonTwoPlays.length > 0) {
-    nonTwoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
-    return { 
-      play: nonTwoPlays[0], 
-      reason: "This breaks up one of your potential sets, but it's the most efficient way to stay in this round." 
-    };
-  }
-
-  // Priority 3: Using a 2 (The Hammer)
-  if (twoPlays.length > 0) {
-    const currentTop = currentPlay ? getTopCard(currentPlay) : null;
-    if (currentTop && (currentTop.rank === 'A' || currentTop.rank === '2' || hand.length < 5)) {
-      twoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
-      return { 
-        play: twoPlays[0], 
-        reason: "Using a 2 here is a strong move to seize control of the game." 
-      };
-    } else {
-      return { 
-        play: null, 
-        reason: "You could use a 2, but it's better to save your 2s for more dangerous high cards like Aces." 
-      };
+    // If there is a single 2 on the table, prioritize using a bomb
+    if (typeOnTable === 'single' && cardOnTable && cardOnTable.rank === '2') {
+        const bombs = allValid.filter(p => 
+            ['four-of-a-kind', 'three-consecutive-pairs'].includes(getPlayType(p))
+        );
+    
+        if (bombs.length > 0) {
+            bombs.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+            return {
+                play: bombs[0],
+                reason: "BOMBS AWAY! 💣 Using a bomb to take out a 2 is a massive power play that wins you the lead."
+            };
+        }
     }
-  }
+
+    // Separate 2s from the valid plays to avoid wasting them
+    const twoPlays = allValid.filter(p => p.some(c => c.rank === '2'));
+    const nonTwoPlays = allValid.filter(p => p.every(c => c.rank !== '2'));
+
+    // Priority 1: Use the lowest possible card that isn't a 2 and doesn't break a combo
+    const safeFollows = nonTwoPlays.filter(p => 
+        getPlayType(p) !== 'single' || !protectedValues.has(p[0].value)
+    );
+
+    if (safeFollows.length > 0) {
+        safeFollows.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+        return { 
+            play: safeFollows[0], 
+            reason: `This beats the current play with your lowest viable ${getPlayType(safeFollows[0])}, saving your power cards for later.` 
+        };
+    }
+
+    // Priority 2: If we have to break a combo to win the lead, check if it's worth it
+    if (nonTwoPlays.length > 0) {
+        nonTwoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+        return { 
+            play: nonTwoPlays[0], 
+            reason: "This breaks up one of your potential sets, but it's the most efficient way to stay in this round." 
+        };
+    }
+
+    // Priority 3: Using a 2 (The Hammer)
+    if (twoPlays.length > 0) {
+        const currentTop = currentPlay ? getTopCard(currentPlay) : null;
+        if (currentTop && (currentTop.rank === 'A' || currentTop.rank === '2' || hand.length < 5)) {
+            twoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
+            return { 
+                play: twoPlays[0], 
+                reason: "Using a 2 here is a strong move to seize control of the game." 
+            };
+        } else {
+            return { 
+                play: null, 
+                reason: "You could use a 2, but it's better to save your 2s for more dangerous high cards like Aces." 
+            };
+        }
+    }
 
   return { play: null, reason: "Passing is the best strategic move here to keep your hand strong." };
 }

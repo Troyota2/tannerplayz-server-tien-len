@@ -12,7 +12,7 @@ function generateRoomCode() {
   return code;
 }
 
-function createRoom(isPublic = false) {
+function createRoom(isPublic = false, perfectBotPlays = false) {
   let code = generateRoomCode();
   while (rooms[code]) code = generateRoomCode();
 
@@ -25,7 +25,8 @@ function createRoom(isPublic = false) {
     hostId: null,
     lastSetWinnerId: null,
     isPublic: isPublic,
-    assistMode: false
+    assistMode: false,
+    perfectBotPlays: perfectBotPlays
   };
 
   return rooms[code];
@@ -271,7 +272,9 @@ function triggerBotTurns(code, onStateUpdate) {
     if (!gs || gs.gameOver) return;
 
     const botPlayer = gs.players[currentPlayerId];
-    const decision = getBotPlay(botPlayer.hand, gs.currentPlay);
+    const decision = room.perfectBotPlays 
+      ? calculateBestMove(botPlayer.hand, gs.currentPlay).play 
+      : getBotPlay(botPlayer.hand, gs.currentPlay);
 
     const success = playTurn(gs, decision);
     if (!success) playTurn(gs, null);

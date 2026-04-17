@@ -464,20 +464,26 @@ setInterval(() => {
 
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
-  socket.on('create_room', ({ playerName, token, isPublic, assistMode }) => {
+  socket.on('create_room', ({ playerName, token, isPublic, assistMode, perfectBotPlays }) => {
     const error = isValidUsername(playerName);
     if (error) {
       socket.emit('error', error);
       return;
     }
-    const room = createRoom(!!isPublic);
+    const actualPerfectBots = !isPublic && !!perfectBotPlays;
+    const room = createRoom(!!isPublic, actualPerfectBots);
     room.assistMode = !!assistMode;
     playerName = getUniqueName(playerName, room.players);
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(room.code);
-    socket.emit('room_created', { code: room.code, player: result.player, assistMode: room.assistMode });
-    logActivity(`Room ${maskCode(room.code)} created by ${playerName}`);
+    socket.emit('room_created', { 
+      code: room.code, 
+      player: result.player, 
+      assistMode: room.assistMode,
+      perfectBotPlays: room.perfectBotPlays
+    });
+    logActivity(`Room ${maskCode(room.code)} created by ${playerName}${actualPerfectBots ? ' (Perfect Bots ON)' : ''}`);
   });
   socket.on('join_room', ({ code, playerName, token }) => {
     const error = isValidUsername(playerName);
