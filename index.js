@@ -758,7 +758,7 @@ io.on('connection', (socket) => {
         const humanPlayers = currentRoom.players.filter(p => !p.isBot && p.status === 'connected');
   
         if (humanPlayers.length === 0) {
-          logActivity("Cyn has fully assimilated Room ${code}. Terminating session.");
+          logActivity(`Cyn has fully assimilated Room ${maskCode(code)}. Terminating session.`);
           closeRoom(code); // Clean up the memory/room
           return;
         }
