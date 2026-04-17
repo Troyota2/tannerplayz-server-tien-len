@@ -306,10 +306,11 @@ function chooseLeadingPlay(allValid, isOpeningMove = false) {
 //      If following: pick the lowest-value play, tiebreaking toward more cards
 function getBotPlay(hand, currentPlay) {
     const isLeading = currentPlay === null;
-    const isOpeningMove = isLeading && hand.length === 13;
+    const starterCard = hand.find(c => c.rank === '3' && c.suit === 'spades');
+    const isOpeningMove = isLeading && starterCard;
 
     // Step 1 — dynamic pass rate based on how many cards the bot has left
-    if (!isLeading && Math.random() < getPassRate(hand.length)) return null;
+    if (!isLeading && !isOpeningMove && Math.random() < getPassRate(hand.length)) return null;
 
     // Step 2 — find everything that beats the current play
     const allValid = getAllValidPlays(hand, currentPlay);
@@ -393,7 +394,8 @@ function calculateBestMove(hand, currentPlay) {
     }
 
     const isLeading = currentPlay === null;
-    const isOpeningMove = isLeading && hand.length === 13;
+    const starterCard = hand.find(c => c.rank === '3' && c.suit === 'spades');
+    const isOpeningMove = isLeading && starterCard;
     const protectedValues = getProtectedValues(hand);
 
     if (isOpeningMove) {
