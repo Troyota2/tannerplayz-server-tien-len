@@ -298,6 +298,10 @@ function getSuggestedPlay(code, playerId) {
     return { error: 'Not your turn' };
   }
 
+  if (!playerState.hand || playerState.hand.length === 0) {
+    return { success: true, play: null, reason: "Waiting for cards to deal..." };
+  }
+
   // IMPORTANT: clone hand so bot logic doesn't accidentally mutate anything
   const handCopy = [...playerState.hand];
   const currentPlayCopy = gs.currentPlay ? [...gs.currentPlay] : null;
