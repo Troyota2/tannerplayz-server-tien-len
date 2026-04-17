@@ -227,7 +227,8 @@ function getPlayType(cards) {
 }
 
 function getTopCard(cards) {
-  return cards.reduce((best, card) => card.value > best.value ? card : best);
+  if (!cards || cards.length === 0) return null;
+    return cards.reduce((best, card) => card.value > best.value ? card : best);
 }
 
 function beats(newPlay, currentPlay) {
@@ -335,4 +336,4 @@ function validatePlay(game, cards) {
   return null;
 }
 
-module.exports = { initializeGameState, playTurn, getPlayType, beats, isBomb, validatePlay };
+module.exports = { initializeGameState, playTurn, getPlayType, beats, isBomb, validatePlay, getTopCard };

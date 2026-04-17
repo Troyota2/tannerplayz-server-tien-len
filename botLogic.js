@@ -1,4 +1,6 @@
-const { getPlayType, beats } = require('./gameLogic');
+const { getPlayType, beats, getTopCard } = require('./gameLogic');
+
+const isSingle = (cards) => cards && cards.length === 1;
 
 // ---- BOT NAMES ----
 // Add more names to this array anytime — one is picked at random when a bot is created.
@@ -443,9 +445,8 @@ function calculateBestMove(hand, currentPlay) {
 
   // Priority 3: Using a 2 (The Hammer)
   if (twoPlays.length > 0) {
-    // If the opponent played a very high card (Ace) or another 2
-    const currentTop = getTopCard(currentPlay);
-    if (currentTop.rank === 'A' || currentTop.rank === '2' || hand.length < 5) {
+    const currentTop = currentPlay ? getTopCard(currentPlay) : null;
+    if (currentTop && (currentTop.rank === 'A' || currentTop.rank === '2' || hand.length < 5)) {
       twoPlays.sort((a, b) => getTopCard(a).value - getTopCard(b).value);
       return { 
         play: twoPlays[0], 
