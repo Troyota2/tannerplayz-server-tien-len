@@ -464,7 +464,7 @@ setInterval(() => {
 
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
-  socket.on('create_room', ({ playerName, token, isPublic, assistMode, perfectBotPlays }) => {
+  socket.on('create_room', ({ playerName, token, isPublic, assistMode, isPractice, perfectBotPlays }) => {
     const error = isValidUsername(playerName);
     if (error) {
       socket.emit('error', error);
@@ -473,6 +473,7 @@ io.on('connection', (socket) => {
     const actualPerfectBots = !isPublic && !!perfectBotPlays;
     const room = createRoom(!!isPublic, actualPerfectBots);
     room.assistMode = !!assistMode;
+    room.isPractice = !!isPractice;
     playerName = getUniqueName(playerName, room.players);
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) { socket.emit('error', result.error); return; }
@@ -481,9 +482,10 @@ io.on('connection', (socket) => {
       code: room.code, 
       player: result.player, 
       assistMode: room.assistMode,
+      isPractice: room.isPractice,
       perfectBotPlays: room.perfectBotPlays
     });
-    logActivity(`Room ${maskCode(room.code)} created by ${playerName}${actualPerfectBots ? ' (Perfect Bots ON)' : ''}`);
+    logActivity(`Room ${maskCode(room.code)} created by ${playerName}${room.isPractice ? ' (Practice Mode)' : ''}${actualPerfectBots ? ' (Perfect Bots ON)' : ''}`);
   });
   socket.on('join_room', ({ code, playerName, token }) => {
     const error = isValidUsername(playerName);
@@ -608,7 +610,7 @@ io.on('connection', (socket) => {
     const emptySlots = 4 - room.players.length;
     for (let i = 0; i < emptySlots; i++) addBot(code);
 
-    const result = startGame(code);
+    const result = startGame(code, room.isPractice);
     if (result.error) { socket.emit('error', result.error); return; }
 
     room.players.forEach(player => {
@@ -635,9 +637,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('start_game', (code) => {
-    const result = startGame(code.toUpperCase());
-    if (result.error) { socket.emit('error', result.error); return; }
     const room = getRoom(code.toUpperCase());
+    if(!room) return;
+    const result = startGame(code.toUpperCase(), room.isPractice);
+    if (result.error) { socket.emit('error', result.error); return; }
     room.players.forEach(player => {
       const playerSocket = io.sockets.sockets.get(player.socketId);
       if (playerSocket) {
@@ -777,6 +780,7 @@ io.on('connection', (socket) => {
       lastSetWinnerId: gs ? gs.lastSetWinnerId : null,
       lastPlays: gs ? gs.lastPlays : {},
       assistMode: room.assistMode,
+      isPractice: room.isPractice,
       currentPlayIsBomb: currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false,
       players: room.players.map(p => {
         const playerState = gs && gs.players[p.id];

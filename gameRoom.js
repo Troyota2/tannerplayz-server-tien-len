@@ -26,6 +26,7 @@ function createRoom(isPublic = false, perfectBotPlays = false) {
     lastSetWinnerId: null,
     isPublic: isPublic,
     assistMode: false,
+    isPractice: false,
     perfectBotPlays: perfectBotPlays
   };
 
@@ -60,13 +61,13 @@ function findPublicRoom() {
   ) || null;
 }
 
-function startGame(code) {
+function startGame(code, isPractice) {
   const room = rooms[code];
   if (!room) return { error: 'Room not found' };
   if (room.players.length !== 4) return { error: 'Need exactly 4 players' };
   const playerNames = room.players.map(p => p.name);
   const assistedPlayerId = room.players.find(p => !p.isBot)?.id ?? 0;
-  room.gameState = initializeGameState(playerNames, room.assistMode, assistedPlayerId);
+  room.gameState = initializeGameState(playerNames, isPractice, assistedPlayerId);
   room.started = true;
   return { success: true, gameState: room.gameState };
 }

@@ -135,9 +135,9 @@ function findFirstPlayer(players) {
   );
 }
 
-function initializeGameState(playerNames, assistMode = false, assistedPlayerId = 0) {
+function initializeGameState(playerNames, isPractice = false, assistedPlayerId = 0) {
   const players = playerNames.map((name, i) => createPlayer(i, name));
-  if (assistMode) {
+  if (isPractice) {
     dealAssistedCards(players, createDeck(), assistedPlayerId);
   } else {
     dealCards(players, createDeck());
