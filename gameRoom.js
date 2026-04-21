@@ -12,7 +12,7 @@ function generateRoomCode() {
   return code;
 }
 
-function createRoom(isPublic = false, perfectBotPlays = false) {
+function createRoom(isPublic = false, perfectBotPlays = false, timerEnabled = true) {
   let code = generateRoomCode();
   while (rooms[code]) code = generateRoomCode();
 
@@ -27,7 +27,9 @@ function createRoom(isPublic = false, perfectBotPlays = false) {
     isPublic: isPublic,
     assistMode: false,
     isPractice: false,
-    perfectBotPlays: perfectBotPlays
+    perfectBotPlays: perfectBotPlays,
+    turnTimer: null,
+    timerEnabled: timerEnabled,
   };
 
   return rooms[code];
@@ -47,7 +49,9 @@ function joinRoom(code, playerName, socketId, token = null) {
     socketId,
     status: "connected",
     reconnectToken: token,
-    cardCount: 0
+    cardCount: 0,
+    disconnectTimer: null,
+    isConnected: true,
   };
   room.players.push(player);
   if (room.players.length === 1) room.hostId = player.id;
@@ -72,43 +76,51 @@ function startGame(code, isPractice) {
   return { success: true, gameState: room.gameState };
 }
 
-function handlePlay(code, socketId, cards) {
+function handlePlay(code, socketId, cards, onStateUpdate) {
   const room = rooms[code];
   if (!room || !room.gameState) return { error: 'Game not found' };
   
   const player = room.players.find(p => p.socketId === socketId);
   if (!player) return { error: 'Player not found' };
   
-  // Turn check
   if (room.gameState.turnOrder[room.gameState.currentPlayerIndex] !== player.id) {
     return { error: 'Not your turn' };
   }
 
-  // VALIDATION PHASE
-  // Pass plays (cards === null) are always valid as long as it's the player's turn 
-  // and they aren't leading the set.
   if (cards !== null) {
     const validationError = validatePlay(room.gameState, cards);
-    if (validationError) {
-      // This returns the human-readable string (e.g., "Must include 3 of Spades")
-      return { error: validationError };
-    }
+    if (validationError) return { error: validationError };
   } else {
-    // Basic pass validation: You cannot pass if you are the one who started the round
     if (room.gameState.currentPlay === null) {
       return { error: "You must lead the round - you cannot pass." };
     }
   }
 
-  // EXECUTION PHASE
   const success = playTurn(room.gameState, cards);
   if (!success) return { error: 'Invalid play logic' };
+
+  if (success && room.turnTimer) {
+    clearTimeout(room.turnTimer);
+    room.turnTimer = null;
+  }
+
+  const humanPlayers = room.players.filter(p => !p.isBot).length;
+  if (humanPlayers >= 2 && room.timerEnabled) {
+    room.turnTimer = setTimeout(() => {
+      // Force a pass directly on the game state
+      playTurn(room.gameState, null); 
+      if (onStateUpdate) {
+        onStateUpdate(code);
+        triggerBotTurns(code, onStateUpdate);
+      }
+    }, 30000);
+  }
 
   return { success: true, gameState: room.gameState };
 }
 
-function handlePass(code, socketId) {
-  return handlePlay(code, socketId, null);
+function handlePass(code, socketId, onStateUpdate) {
+  return handlePlay(code, socketId, null, onStateUpdate);
 }
 
 function removePlayer(socketId) {
@@ -186,9 +198,10 @@ function disconnectPlayer(socketId) {
     const player = room.players.find(p => p.socketId === socketId);
     if (player) {
       player.status = 'disconnected';
+      player.isConnected = false;
       player.socketId = null;
       if (room.hostId === player.id) promoteHost(code);
-      return { code, room, player };
+      return { code, room, player }; // Fixed missing return
     }
   }
   return null;
@@ -198,19 +211,22 @@ function reconnectPlayer(token, newSocketId) {
   for (const code in rooms) {
     const room = rooms[code];
     const player = room.players.find(p => p.reconnectToken === token);
+
+    if (room.cleanupTimer) {
+      clearTimeout(room.cleanupTimer);
+      room.cleanupTimer = null;
+    }
     
     if (player) {
       if (room.gameState && room.gameState.gameOver) return null;
 
       // --- THE LOGIC STARTS HERE ---
-      if (player.isBot) {
-        player.isBot = false;
-        
-        // Restore the original name (removing the .cyn suffix)
-        if (player.originalName) {
-          player.name = player.originalName;
-        }
+      if (player.disconnectTimer) {
+        clearTimeout(player.disconnectTimer);
+        player.disconnectTimer = null;
       }
+      player.isConnected = true;
+      player.isBot = false;
       // --- THE LOGIC ENDS HERE ---
 
       player.socketId = newSocketId;

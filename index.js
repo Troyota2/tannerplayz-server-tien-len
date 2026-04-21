@@ -470,14 +470,14 @@ setInterval(() => {
 
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
-  socket.on('create_room', ({ playerName, token, isPublic, assistMode, isPractice, perfectBotPlays }) => {
+  socket.on('create_room', ({ playerName, token, isPublic, assistMode, isPractice, perfectBotPlays, timerEnabled }) => {
     const error = isValidUsername(playerName);
     if (error) {
       socket.emit('error', error);
       return;
     }
     const actualPerfectBots = !isPublic && !!perfectBotPlays;
-    const room = createRoom(!!isPublic, actualPerfectBots);
+    const room = createRoom(!!isPublic, actualPerfectBots, !!timerEnabled);
     room.assistMode = !!assistMode;
     room.isPractice = !!isPractice;
     playerName = getUniqueName(playerName, room.players);
@@ -669,14 +669,14 @@ io.on('connection', (socket) => {
   });
 
   socket.on('play_cards', ({ code, cards }) => {
-    const result = handlePlay(code.toUpperCase(), socket.id, cards);
+    const result = handlePlay(code.toUpperCase(), socket.id, cards, broadcastGameState);
     if (result.error) { socket.emit('error', result.error); return; }
     broadcastGameState(code.toUpperCase());
     triggerBotTurns(code.toUpperCase(), broadcastGameState);
   });
 
   socket.on('pass_turn', (code) => {
-    const result = handlePass(code.toUpperCase(), socket.id);
+    const result = handlePass(code.toUpperCase(), socket.id, broadcastGameState);
     if (result.error) { socket.emit('error', result.error); return; }
     broadcastGameState(code.toUpperCase());
     triggerBotTurns(code.toUpperCase(), broadcastGameState);
@@ -709,76 +709,65 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     const result = disconnectPlayer(socket.id);
-    if (result) {
-      const { code, room, player } = result;
-      // Capture name immediately
-      const originalNameBeforeBot = player.name;
+    if (!result) return;
+    
+    const { code, room, player } = result;
+    const originalNameBeforeBot = player.name;
 
+    io.to(code).emit('player_joined', {
+      players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
+      hostId: room.hostId
+    });
+    logActivity(`${originalNameBeforeBot} disconnected from room ${maskCode(code)}`);
+
+    // 1. Room Cleanup Timer
+    const anyHumanConnected = room.players.some(p => !p.isBot && p.isConnected);
+    if (!anyHumanConnected) {
+      room.cleanupTimer = setTimeout(() => {
+        const socketIds = closeRoom(code);
+        logActivity(`Room ${maskCode(code)} closed because all humans disconnected.`);
+      }, 30000);
+    }
+
+    // 2. 30-Second Bot Takeover Timer
+    if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+    player.disconnectTimer = setTimeout(() => {
+      const currentRoom = getRoom(code);
+      if (!currentRoom) return;
+
+      const currentPlayer = currentRoom.players.find(p => p.id === player.id);
+      if (!currentPlayer || currentPlayer.isConnected) return; // Abort if they reconnected
+
+      const botResult = replaceWithBot(code, player.id);
+      if (!botResult) return;
+
+      broadcastGameState(code);
       io.to(code).emit('player_joined', {
-        players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
-        hostId: room.hostId
+        players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
+        hostId: currentRoom.hostId
       });
-      
-      // Use frozen name here
-      logActivity(`${originalNameBeforeBot} disconnected from room ${maskCode(code)}`);
+      io.to(code).emit('bot_replaced_player', {
+        originalName: originalNameBeforeBot,
+        botName: botResult.player.name
+      });
+      logActivity(`${originalNameBeforeBot} replaced by bot ${botResult.player.name} in room ${maskCode(code)}`);
+      triggerBotTurns(code, broadcastGameState);
+    }, 30000);
 
-      setTimeout(() => {
-        const currentRoom = getRoom(code);
-        if (!currentRoom) return;
-        
-        if (!currentRoom.started) {
-          const index = currentRoom.players.findIndex(p => p.id === player.id);
-          if (index === -1) return;
-          const currentPlayer = currentRoom.players[index];
-          if (currentPlayer.status === 'connected') return;
-          
-          currentRoom.players.splice(index, 1);
-          if (currentRoom.players.length === 0) {
-            closeRoom(code);
-            return;
+    // 3. 5-Second Edge Case (If it's their turn right now)
+    if (room.gameState && !room.gameState.gameOver) {
+      const isCurrentTurn = room.gameState.turnOrder[room.gameState.currentPlayerIndex] === player.id;
+      if (isCurrentTurn) {
+        setTimeout(() => {
+          if (!player.isConnected) {
+            // Force pass directly via gameLogic to bypass socket validation
+            const { playTurn } = require('./gameLogic'); 
+            playTurn(room.gameState, null);
+            broadcastGameState(code);
+            triggerBotTurns(code, broadcastGameState);
           }
-          if (currentRoom.hostId === player.id) promoteHost(code);
-          
-          io.to(code).emit('player_joined', {
-            players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
-            hostId: currentRoom.hostId
-          });
-          
-          // Use frozen name here too
-          logActivity(`${originalNameBeforeBot} removed from lobby ${maskCode(code)} after timeout`);
-          return;
-        }
-
-        const currentPlayer = currentRoom.players.find(p => p.id === player.id);
-        if (!currentPlayer || currentPlayer.status === 'connected') return;
-
-        const botResult = replaceWithBot(code, player.id);
-        if (!botResult) return;
-
-        const humanPlayers = currentRoom.players.filter(p => !p.isBot && p.status === 'connected');
-  
-        if (humanPlayers.length === 0) {
-          logActivity(`Cyn has fully assimilated Room ${maskCode(code)}. Terminating session.`);
-          closeRoom(code); // Clean up the memory/room
-          return;
-        }
-
-        broadcastGameState(code);
-
-        io.to(code).emit('player_joined', {
-          players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
-          hostId: currentRoom.hostId
-        });
-
-        io.to(code).emit('bot_replaced_player', {
-          originalName: originalNameBeforeBot,
-          botName: botResult.player.name
-        });
-
-        logActivity(`${originalNameBeforeBot} replaced by bot ${botResult.player.name} in room ${maskCode(code)}`);
-
-        triggerBotTurns(code, broadcastGameState);
-      }, 30 * 1000);
+        }, 5000);
+      }
     }
   });
 
@@ -786,6 +775,16 @@ io.on('connection', (socket) => {
     const result = reconnectPlayer(token, socket.id);
     if (!result) { socket.emit('reconnect_failed'); return; }
     const { code, room, player } = result;
+    
+    // Clear any pending disconnect/cleanup timers
+    if (room.cleanupTimer) {
+      clearTimeout(room.cleanupTimer);
+      room.cleanupTimer = null;
+    }
+    if (player.disconnectTimer) {
+      clearTimeout(player.disconnectTimer);
+      player.disconnectTimer = null;
+    }
 
     // If a bot took this player's slot, remove it and restore the human
     if (player.isBot) {
