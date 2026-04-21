@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay } = require('./gameRoom');
+const { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay, startTurnTimer } = require('./gameRoom');
 const { isBomb } = require('./gameLogic');
 
 const app = express();
@@ -504,6 +504,10 @@ io.on('connection', (socket) => {
       socket.emit('error', 'Room not found');
       return;
     }
+    const isDuplicate = room.players.some(p => p.deviceId === deviceId);
+    if (isDuplicate) {
+      return socket.emit('error_message', 'You are already in this room in another tab.');
+    }
     playerName = getUniqueName(playerName, room.players);
     const result = joinRoom(room.code, playerName, socket.id, token);
     if (result.error) {
@@ -539,6 +543,10 @@ io.on('connection', (socket) => {
   if (!publicRoom) {
     socket.emit('find_match_result', { found: false });
     return;
+  }
+  const isDuplicate = room.players.some(p => p.deviceId === deviceId);
+  if (isDuplicate) {
+    return socket.emit('error_message', 'You are already in this room in another tab.');
   }
   const result = joinRoom(publicRoom.code, playerName, socket.id, token);
   if (result.error) {
@@ -627,6 +635,7 @@ io.on('connection', (socket) => {
           hand: result.gameState.players[player.id].hand,
           currentPlayerIndex: result.gameState.currentPlayerIndex,
           turnOrder: result.gameState.turnOrder,
+          timerEnabled: room.timerEnabled,
           players: room.players.map(p => ({
             id: p.id,
             name: p.name,
@@ -639,6 +648,7 @@ io.on('connection', (socket) => {
     });
 
     triggerBotTurns(code, broadcastGameState);
+    startTurnTimer(code, broadcastGameState);
     logActivity(`${requester.name} filled ${emptySlots} bot(s) and started room ${maskCode(code)}`);
   });
 
@@ -655,6 +665,7 @@ io.on('connection', (socket) => {
           currentPlayerIndex: result.gameState.currentPlayerIndex,
           hasStarterCard: result.gameState.players[player.id].hand.some(c => c.rank === '3' && c.suit === 'spades'),
           turnOrder: result.gameState.turnOrder,
+          timerEnabled: room.timerEnabled,
           players: room.players.map(p => ({
             id: p.id,
             name: p.name,
@@ -666,6 +677,7 @@ io.on('connection', (socket) => {
       }
     });
     triggerBotTurns(code.toUpperCase(), broadcastGameState);
+    startTurnTimer(code.toUpperCase(), broadcastGameState);
   });
 
   socket.on('play_cards', ({ code, cards }) => {
@@ -885,31 +897,6 @@ function broadcastGameState(code) {
 
 function maskCode(code) {
   return code.slice(0, 2) + "**";
-}
-
-function resetGameUI() {
-  // 1. Hide the Game Over screen
-  const gameOverScreen = document.getElementById('game-over-screen');
-  if (gameOverScreen) gameOverScreen.style.display = 'none';
-
-  // 2. Clear the middle play area
-  const playArea = document.getElementById('current-play');
-  if (playArea) playArea.innerHTML = '';
-
-  // 3. Clear the player list UI
-  const playerList = document.getElementById('player-list');
-  if (playerList) playerList.innerHTML = '';
-
-  // 4. Hide the visual timer bar
-  const timerBar = document.getElementById('game-timer-container');
-  if (timerBar) timerBar.style.display = 'none';
-  clearInterval(turnTimerInterval);
-
-  // 5. Remove any practice-specific banners/buttons
-  const practiceUI = document.querySelectorAll('.practice-only'); 
-  practiceUI.forEach(el => el.remove());
-
-  console.log("UI Reset for new match.");
 }
 
 server.listen(3001, () => {
