@@ -862,7 +862,8 @@ function broadcastGameState(code) {
         winner: gameState.winner ? { 
           name: room.players.find(p => p.id === gameState.winner.id)?.name || gameState.winner.name, 
           id: gameState.winner.id 
-        } : null
+        } : null,
+        timerEnabled: room.timerEnabled,
       });
     }
   });
