@@ -534,45 +534,46 @@ io.on('connection', (socket) => {
     logActivity(`${playerName} joined room ${maskCode(room.code)}`);
   });
   socket.on('find_match', ({ playerName, token, deviceId }) => {
-  const error = isValidUsername(playerName);
-  if (error) {
-    socket.emit('error', error);
-    return;
-  }
-  let publicRoom = findPublicRoom();
-  if (!publicRoom) {
-    socket.emit('find_match_result', { found: false });
-    return;
-  }
-  const isDuplicate = room.players.some(p => p.deviceId === deviceId);
-  if (isDuplicate) {
-    return socket.emit('error_message', 'You are already in this room in another tab.');
-  }
-  const result = joinRoom(publicRoom.code, playerName, socket.id, token);
-  if (result.error) {
-    socket.emit('find_match_result', { found: false });
-    return;
-  }
-  socket.join(publicRoom.code);
-  io.to(publicRoom.code).emit('player_joined', {
-    players: publicRoom.players.map(p => ({
-      id: p.id,
-      name: p.name,
-      status: p.status,
-      isBot: p.isBot || false
-    })),
-    newPlayer: result.player.name,
-    hostId: publicRoom.hostId
+    const error = isValidUsername(playerName);
+    if (error) {
+      socket.emit('error', error);
+      return;
+    }
+    let publicRoom = findPublicRoom();
+    if (!publicRoom) {
+      socket.emit('find_match_result', { found: false });
+      return;
+    }
+    // FIX: was `room.players` (undefined), must be `publicRoom.players`
+    const isDuplicate = publicRoom.players.some(p => p.deviceId === deviceId);
+    if (isDuplicate) {
+      return socket.emit('error_message', 'You are already in this room in another tab.');
+    }
+    playerName = getUniqueName(playerName, publicRoom.players); // also add this — was missing
+    const result = joinRoom(publicRoom.code, playerName, socket.id, token);
+    if (result.error) {
+      socket.emit('find_match_result', { found: false });
+      return;
+    }
+    socket.join(publicRoom.code);
+    io.to(publicRoom.code).emit('player_joined', {
+      players: publicRoom.players.map(p => ({
+        id: p.id,
+        name: p.name,
+        status: p.status,
+        isBot: p.isBot || false
+      })),
+      newPlayer: result.player.name,
+      hostId: publicRoom.hostId
+    });
+    socket.emit('find_match_result', {
+      found: true,
+      code: publicRoom.code,
+      player: result.player,
+      hostId: publicRoom.hostId
+    });
+    logActivity(`${playerName} joined public matchmaking`);
   });
-  socket.emit('find_match_result', {
-    found: true,
-    code: publicRoom.code,
-    player: result.player,
-    hostId: publicRoom.hostId
-  });
-  logActivity(`${playerName} joined public matchmaking`);
-});
-
   socket.on('leave_lobby', (code) => {
     const result = removePlayer(socket.id);
     if (!result) return;
