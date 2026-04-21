@@ -493,7 +493,7 @@ io.on('connection', (socket) => {
     });
     logActivity(`Room ${maskCode(room.code)} created by ${playerName}${room.isPractice ? ' (Practice Mode)' : ''}${actualPerfectBots ? ' (Perfect Bots ON)' : ''}`);
   });
-  socket.on('join_room', ({ code, playerName, token }) => {
+  socket.on('join_room', ({ code, playerName, token, deviceId }) => {
     const error = isValidUsername(playerName);
     if (error) {
       socket.emit('error', error);
@@ -533,7 +533,7 @@ io.on('connection', (socket) => {
 
     logActivity(`${playerName} joined room ${maskCode(room.code)}`);
   });
-  socket.on('find_match', ({ playerName, token }) => {
+  socket.on('find_match', ({ playerName, token, deviceId }) => {
   const error = isValidUsername(playerName);
   if (error) {
     socket.emit('error', error);
@@ -620,6 +620,10 @@ io.on('connection', (socket) => {
     if (!room) return;
     const requester = room.players.find(p => p.socketId === socket.id);
     if (!requester || requester.id !== room.hostId) return;
+
+    if (room.isPractice) {
+      room.assistMode = true;
+    }
 
     const emptySlots = 4 - room.players.length;
     for (let i = 0; i < emptySlots; i++) addBot(code);
@@ -888,6 +892,7 @@ function broadcastGameState(code) {
     room.players.forEach(p => {
       p.reconnectToken = null; 
     });
+    room.closing = true;
     setTimeout(() => {
       const socketIds = closeRoom(code);
       logActivity(`Room ${maskCode(code)} closed after game over`);

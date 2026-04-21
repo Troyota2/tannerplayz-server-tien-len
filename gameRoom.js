@@ -30,6 +30,7 @@ function createRoom(isPublic = false, perfectBotPlays = false, timerEnabled = tr
     perfectBotPlays: perfectBotPlays,
     turnTimer: null,
     timerEnabled: timerEnabled,
+    closing: false,
   };
 
   return rooms[code];
@@ -301,7 +302,7 @@ function removeBot(code, playerId, originalName, newSocketId, newToken) {
 
 function triggerBotTurns(code, onStateUpdate) {
   const room = rooms[code];
-  if (!room || !room.gameState || room.gameState.gameOver) return;
+  if (!room || !room.gameState || room.gameState.gameOver || room.closing || !rooms[code]) return;
 
   const currentPlayerId = room.gameState.turnOrder[room.gameState.currentPlayerIndex];
   const currentPlayer = room.players.find(p => p.id === currentPlayerId);
