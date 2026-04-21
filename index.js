@@ -759,10 +759,15 @@ io.on('connection', (socket) => {
       const isCurrentTurn = room.gameState.turnOrder[room.gameState.currentPlayerIndex] === player.id;
       if (isCurrentTurn) {
         setTimeout(() => {
-          if (!player.isConnected) {
-            // Force pass directly via gameLogic to bypass socket validation
+          // SAFETY GUARD: Fetch the fresh room state and abort if it's gone
+          const currentRoom = getRoom(code);
+          if (!currentRoom || !currentRoom.gameState || currentRoom.gameState.gameOver) return;
+          
+          const currentPlayer = currentRoom.players.find(p => p.id === player.id);
+          if (currentPlayer && !currentPlayer.isConnected) {
+            // Force pass directly via gameLogic
             const { playTurn } = require('./gameLogic'); 
-            playTurn(room.gameState, null);
+            playTurn(currentRoom.gameState, null);
             broadcastGameState(code);
             triggerBotTurns(code, broadcastGameState);
           }
@@ -880,6 +885,31 @@ function broadcastGameState(code) {
 
 function maskCode(code) {
   return code.slice(0, 2) + "**";
+}
+
+function resetGameUI() {
+  // 1. Hide the Game Over screen
+  const gameOverScreen = document.getElementById('game-over-screen');
+  if (gameOverScreen) gameOverScreen.style.display = 'none';
+
+  // 2. Clear the middle play area
+  const playArea = document.getElementById('current-play');
+  if (playArea) playArea.innerHTML = '';
+
+  // 3. Clear the player list UI
+  const playerList = document.getElementById('player-list');
+  if (playerList) playerList.innerHTML = '';
+
+  // 4. Hide the visual timer bar
+  const timerBar = document.getElementById('game-timer-container');
+  if (timerBar) timerBar.style.display = 'none';
+  clearInterval(turnTimerInterval);
+
+  // 5. Remove any practice-specific banners/buttons
+  const practiceUI = document.querySelectorAll('.practice-only'); 
+  practiceUI.forEach(el => el.remove());
+
+  console.log("UI Reset for new match.");
 }
 
 server.listen(3001, () => {

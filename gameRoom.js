@@ -107,6 +107,9 @@ function handlePlay(code, socketId, cards, onStateUpdate) {
   const humanPlayers = room.players.filter(p => !p.isBot).length;
   if (humanPlayers >= 2 && room.timerEnabled) {
     room.turnTimer = setTimeout(() => {
+      if (!rooms[code] || !rooms[code].gameState || rooms[code].gameState.gameOver) {
+        return; 
+      }
       // Force a pass directly on the game state
       playTurn(room.gameState, null); 
       if (onStateUpdate) {
@@ -176,6 +179,10 @@ function closeRoom(code) {
   const room = rooms[code];
   if (!room) return [];
   const socketIds = room.players.map(p => p.socketId);
+  if (room && room.turnTimer) {
+    clearTimeout(room.turnTimer); // Stop the timer from firing after room is gone
+    room.turnTimer = null;
+  }
   delete rooms[code];
   return socketIds;
 }
