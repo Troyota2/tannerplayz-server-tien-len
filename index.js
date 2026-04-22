@@ -884,7 +884,6 @@ io.on('connection', (socket) => {
     });
 
     // Pause timer if human count drops below 2
-    const connectedHumans = room.players.filter(p => !p.isBot && p.isConnected).length;
     if (connectedHumans < 2 && room.turnTimer) {
       clearTimeout(room.turnTimer);
       room.turnTimer = null;
