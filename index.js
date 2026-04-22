@@ -470,7 +470,7 @@ setInterval(() => {
 
 io.on('connection', (socket) => {
   console.log(`Player connected: ${socket.id}`);
-  socket.on('create_room', ({ playerName, token, isPublic, assistMode, isPractice, perfectBotPlays, timerEnabled }) => {
+  socket.on('create_room', ({ playerName, token, deviceId, isPublic, assistMode, isPractice, perfectBotPlays, timerEnabled }) => {
     const error = isValidUsername(playerName);
     if (error) {
       socket.emit('error', error);
@@ -481,7 +481,7 @@ io.on('connection', (socket) => {
     room.assistMode = !!assistMode;
     room.isPractice = !!isPractice;
     playerName = getUniqueName(playerName, room.players);
-    const result = joinRoom(room.code, playerName, socket.id, token, null);
+    const result = joinRoom(room.code, playerName, socket.id, token, deviceId);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(room.code);
     socket.emit('room_created', { 
@@ -734,7 +734,12 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    const result = disconnectPlayer(socket.id);
+    const result = disconnectPlayer(socket.id, (code, room) => {
+      io.to(code).emit('player_joined', {
+        players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
+        hostId: room.hostId
+      });
+    });
     if (!result) return;
     
     const { code, room, player } = result;

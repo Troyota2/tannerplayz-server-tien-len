@@ -49,6 +49,7 @@ function joinRoom(code, playerName, socketId, token = null, deviceId = null) {
     existingPlayer.socketId = socketId;
     existingPlayer.isConnected = true;
     existingPlayer.status = 'connected';
+    existingPlayer.reconnectToken = token;
     return { success: true, player: existingPlayer, room };
   }
   const player = {
@@ -192,7 +193,7 @@ function checkLobbyTimeouts() {
   return timedOut;
 }
 
-function disconnectPlayer(socketId) {
+function disconnectPlayer(socketId, onStateUpdate) {
   for (const code in rooms) {
     const room = rooms[code];
     const player = room.players.find(p => p.socketId === socketId);
@@ -206,19 +207,11 @@ function disconnectPlayer(socketId) {
         player.disconnectTimer = setTimeout(() => {
           const r = rooms[code];
           if (!r) return;
-
-          // Make sure they didn't reconnect
           const stillGone = r.players.find(p => p.id === player.id && !p.isConnected);
           if (!stillGone) return;
-
-          // Remove player
           r.players = r.players.filter(p => p.id !== player.id);
-
-          // Fix host if needed
           if (r.hostId === player.id) promoteHost(code);
-
-          // Notify clients
-          onStateUpdate?.(code);
+          onLobbyRemove?.(code, r);
         }, 5000);
       }
 
