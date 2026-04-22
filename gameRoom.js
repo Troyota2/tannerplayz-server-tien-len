@@ -335,6 +335,7 @@ function triggerBotTurns(code, onStateUpdate) {
     
     onStateUpdate(code);
     triggerBotTurns(code, onStateUpdate);
+    startTurnTimer(code, onStateUpdate);
   }, 1200);
 }
 
@@ -369,40 +370,52 @@ function getSuggestedPlay(code, playerId) {
 
 function startTurnTimer(code, onStateUpdate) {
   const room = rooms[code];
-  if (!room || !room.gameState || room.gameState.gameOver) return;
+  if (!room || !room.gameState || room.gameState.gameOver || room.closing) return;
 
+  // Always clear any existing timer first
   if (room.turnTimer) {
     clearTimeout(room.turnTimer);
     room.turnTimer = null;
   }
 
-  const humanPlayers = room.players.filter(p => !p.isBot).length;
-  if (humanPlayers >= 2 && room.timerEnabled) {
-    room.turnTimer = setTimeout(() => {
-      const r = rooms[code];
-      if (!r || !r.gameState || r.gameState.gameOver) return;
-      
-      const gs = r.gameState;
-      const activePlayerId = gs.turnOrder[gs.currentPlayerIndex];
-      const playerState = gs.players[activePlayerId];
+  // Require at least 2 human and timer to be enabled
+  const humanPlayers = room.players.filter(p => !p.isBot && p.isConnected).length;
+  if (humanPlayers < 2 || !room.timerEnabled) return;
 
-      // If they have to make a play, they will play their single lowest card.
-      if (!gs.currentPlay || gs.currentPlay.length === 0) {
-        if (playerState && playerState.hand.length > 0) {
-          // Sort hand to find lowest card
-          const sortedHand = [...playerState.hand].sort((a, b) => a.value - b.value);
-          playTurn(gs, [sortedHand[0]]); // Auto-play lowest card
-        }
-      } else {
-        playTurn(gs, null); // Normal force-pass
-      }
+  // Only run the timer when it's a human's turn
+  const activePlayerId = room.gameState.turnOrder[room.gameState.currentPlayerIndex];
+  const activePlayer = room.players.find(p => p.id === activePlayerId);
+  if (!activePlayer || activePlayer.isBot) return;
 
-      if (onStateUpdate) {
-        onStateUpdate(code);
-        triggerBotTurns(code, onStateUpdate);
+  room.turnTimer = setTimeout(() => {
+    const r = rooms[code];
+    if (!r || !r.gameState || r.gameState.gameOver || r.closing) return;
+
+    const gs = r.gameState;
+    const currentActiveId = gs.turnOrder[gs.currentPlayerIndex];
+    // Safety check: make sure it's still the same player's turn
+    if (currentActiveId !== activePlayerId) return;
+
+    const playerState = gs.players[activePlayerId];
+
+    if (!gs.currentPlay || gs.currentPlay.length === 0) {
+      // Must lead — auto-play lowest card
+      if (playerState && playerState.hand.length > 0) {
+        const sortedHand = [...playerState.hand].sort((a, b) => a.value - b.value);
+        playTurn(gs, [sortedHand[0]]);
       }
-    }, 30000);
-  }
+    } else {
+      // Force pass
+      playTurn(gs, null);
+    }
+
+    if (onStateUpdate) {
+      onStateUpdate(code);
+      triggerBotTurns(code, onStateUpdate);
+      // Restart timer for whoever's turn is next
+      startTurnTimer(code, onStateUpdate);
+    }
+  }, 30000);
 }
 
 module.exports = { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay, startTurnTimer };
