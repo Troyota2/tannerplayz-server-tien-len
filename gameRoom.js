@@ -1,6 +1,7 @@
 const { initializeGameState, playTurn, validatePlay } = require('./gameLogic');
 const { getBotPlay, getRandomBotName, calculateBestMove } = require('./botLogic');
 
+const GAME_HARD_CAP_MS = 1 * 60 * 60 * 1000; // 1 hour hard cap
 
 const rooms = {}; // All active game rooms
 
@@ -32,6 +33,7 @@ function createRoom(isPublic = false, perfectBotPlays = false, timerEnabled = tr
     turnTimer: null,
     timerEnabled: timerEnabled,
     closing: false,
+    hardCapTimer: null,
   };
 
   return rooms[code];
@@ -177,6 +179,10 @@ function closeRoom(code) {
   if (room && room.turnTimer) {
     clearTimeout(room.turnTimer); // Stop the timer from firing after room is gone
     room.turnTimer = null;
+  }
+  if (room.hardCapTimer) {
+    clearTimeout(room.hardCapTimer);
+    room.hardCapTimer = null;
   }
   delete rooms[code];
   return socketIds;
@@ -449,4 +455,17 @@ function startTurnTimer(code, onStateUpdate) {
   }, 30000);
 }
 
-module.exports = { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay, startTurnTimer };
+function scheduleHardCap(code, emitRoomClosed) {
+  const room = rooms[code];
+  if (!room) return;
+  if (room.hardCapTimer) clearTimeout(room.hardCapTimer);
+  room.hardCapTimer = setTimeout(() => {
+    const r = rooms[code];
+    if (!r || r.closing) return;
+    r.closing = true;
+    emitRoomClosed(code, 'The game session expired after 1 hour. Thanks for playing!');
+    closeRoom(code);
+  }, GAME_HARD_CAP_MS);
+}
+
+module.exports = { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay, startTurnTimer, scheduleHardCap };

@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay, startTurnTimer } = require('./gameRoom');
+const { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay, startTurnTimer, scheduleHardCap } = require('./gameRoom');
 const { isBomb } = require('./gameLogic');
 
 const app = express();
@@ -641,6 +641,11 @@ io.on('connection', (socket) => {
     const result = startGame(code, room.isPractice);
     if (result.error) { socket.emit('error', result.error); return; }
 
+    scheduleHardCap(code, (roomCode, reason) => {
+      io.to(roomCode).emit('room_closed', { reason });
+      logActivity(`Room ${maskCode(roomCode)} closed: session expired`);
+    });
+
     room.players.forEach(player => {
       if (player.isBot) return;
       const playerSocket = io.sockets.sockets.get(player.socketId);
@@ -671,6 +676,12 @@ io.on('connection', (socket) => {
     if(!room) return;
     const result = startGame(code.toUpperCase(), room.isPractice);
     if (result.error) { socket.emit('error', result.error); return; }
+
+    scheduleHardCap(code, (roomCode, reason) => {
+      io.to(roomCode).emit('room_closed', { reason });
+      logActivity(`Room ${maskCode(roomCode)} closed: session expired`);
+    });
+
     room.players.forEach(player => {
       const playerSocket = io.sockets.sockets.get(player.socketId);
       if (playerSocket) {
@@ -745,7 +756,8 @@ io.on('connection', (socket) => {
     const { code, room, player } = result;
     const originalNameBeforeBot = player.name;
 
-    logActivity(`${originalNameBeforeBot} disconnected from room ${maskCode(code)}`);
+    const realName = player.replacedPlayerName || player.name;
+    logActivity(`${realName} disconnected from room ${maskCode(code)}`);
 
     if (!room.started) {
       // Already removed and notified by disconnectPlayer's onStateUpdate callback
@@ -757,6 +769,7 @@ io.on('connection', (socket) => {
       players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: room.hostId
     });
+    broadcastGameState(code);
 
     // Close the room if no humans remain
     const anyHumanConnected = room.players.some(p => !p.isBot && p.isConnected);
@@ -851,6 +864,10 @@ io.on('connection', (socket) => {
 
     const gs = room.gameState;
     const currentPlay = gs ? gs.currentPlay : null;
+    
+    const timerShouldBeActive = connectedHumans >= 2 && room.timerEnabled && gs && !gs.gameOver;
+    const activePlayerId = gs ? gs.turnOrder[gs.currentPlayerIndex] : null;
+
     socket.emit('reconnect_success', {
       code,
       playerId: player.id,
@@ -864,6 +881,8 @@ io.on('connection', (socket) => {
       assistMode: room.assistMode,
       isPractice: room.isPractice,
       currentPlayIsBomb: currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false,
+      timerActive: timerShouldBeActive,
+      activePlayerId,
       players: room.players.map(p => {
         const playerState = gs && gs.players[p.id];
         return {
@@ -889,7 +908,10 @@ io.on('connection', (socket) => {
       room.turnTimer = null;
     }
     
-    logActivity(`${player.name} reconnected to ${maskCode(code)}`);
+    const realName = player.replacedPlayerName || player.name;
+    logActivity(`${realName} reconnected to ${maskCode(code)}`);
+
+    broadcastGameState(code);
   });
 });
 
@@ -900,6 +922,9 @@ function broadcastGameState(code) {
 
   const currentPlay = gameState.currentPlay;
   const currentPlayIsBomb = currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false;
+
+  const connectedHumans = room.players.filter(p => !p.isBot && p.isConnected).length;
+  const timerActive = connectedHumans >= 2 && room.timerEnabled && !gameState.gameOver;
 
   room.players.forEach(player => {
     if (player.isBot) return;
@@ -914,6 +939,7 @@ function broadcastGameState(code) {
         lastPlays: gameState.lastPlays,
         lastSetWinnerId: gameState.lastSetWinnerId,
         lastTimedOutPlayerId: room.lastTimedOutPlayerId,
+        timerActive,
         players: room.players.map(p => ({
           id: p.id,
           name: p.name,
