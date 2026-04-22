@@ -799,7 +799,17 @@ io.on('connection', (socket) => {
           const currentPlayer = currentRoom.players.find(p => p.id === player.id);
           if (currentPlayer && !currentPlayer.isConnected) {
             const { playTurn } = require('./gameLogic');
-            playTurn(currentRoom.gameState, null);
+            const gs = currentRoom.gameState;
+            if (!gs.currentPlay || gs.currentPlay.length === 0) {
+              // Must lead — play lowest card instead of passing
+              const playerState = gs.players[player.id];
+              if (playerState && playerState.hand.length > 0) {
+                const sortedHand = [...playerState.hand].sort((a, b) => a.value - b.value);
+                playTurn(gs, [sortedHand[0]]);
+              }
+            } else {
+              playTurn(gs, null); // Pass is fine when there's something on the table
+            }
             broadcastGameState(code);
             triggerBotTurns(code, broadcastGameState);
           }
