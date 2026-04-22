@@ -297,7 +297,7 @@ function replaceWithBot(code, playerId) {
   player.socketId = null; 
   
   // 3. Update the name with the .cyn suffix
-  player.originalName = player.name; 
+  player.replacedPlayerName = player.name; 
   player.name = `${player.name}.cyn`; 
 
   return { room, player };
@@ -411,6 +411,10 @@ function startTurnTimer(code, onStateUpdate) {
   room.turnTimer = setTimeout(() => {
     const r = rooms[code];
     if (!r || !r.gameState || r.gameState.gameOver || r.closing) return;
+
+    // Re-check human count at fire time — player may have disconnected
+    const humanPlayersNow = r.players.filter(p => !p.isBot && p.isConnected).length;
+    if (humanPlayersNow < 2 || !r.timerEnabled) return;
 
     const gs = r.gameState;
     const currentActiveId = gs.turnOrder[gs.currentPlayerIndex];
