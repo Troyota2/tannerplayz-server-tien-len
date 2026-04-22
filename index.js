@@ -872,6 +872,7 @@ function broadcastGameState(code) {
         currentPlayIsBomb,
         lastPlays: gameState.lastPlays,
         lastSetWinnerId: gameState.lastSetWinnerId,
+        lastTimedOutPlayerId: room.lastTimedOutPlayerId,
         players: room.players.map(p => ({
           id: p.id,
           name: p.name,
@@ -888,6 +889,7 @@ function broadcastGameState(code) {
         timerEnabled: room.timerEnabled,
       });
     }
+    room.lastTimedOutPlayerId = null;
   });
   if (gameState.gameOver) { // Prevent reconnect, and close the room after 10 seconds of the game ending
     room.players.forEach(p => {

@@ -408,6 +408,7 @@ function startTurnTimer(code, onStateUpdate) {
     }
 
     if (onStateUpdate) {
+      room.lastTimedOutPlayerId = activePlayerId; // Mark that this player timed out
       onStateUpdate(code);
       triggerBotTurns(code, onStateUpdate);
       // Restart timer for whoever's turn is next
