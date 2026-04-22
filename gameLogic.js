@@ -41,7 +41,7 @@ function dealCards(players, deck) {
 }
 
 function dealAssistedCards(players, deck, assistedPlayerId) {
-  const user = players[assistedPlayerId];
+  const user = players.find(p => p.id === assistedPlayerId);
   const userHand = [];
 
   // Helper: Pull specific card
@@ -135,25 +135,29 @@ function findFirstPlayer(players) {
   );
 }
 
-function initializeGameState(playerNames, isPractice = false, assistedPlayerId = 0) {
-  const players = playerNames.map((name, i) => createPlayer(i, name));
+function initializeGameState(roomPlayers, isPractice = false, assistedPlayerId = 0) {
+  const playerArray = roomPlayers.map(p => createPlayer(p.id, p.name));
+  
   if (isPractice) {
-    dealAssistedCards(players, createDeck(), assistedPlayerId);
+    dealAssistedCards(playerArray, createDeck(), assistedPlayerId);
   } else {
-    dealCards(players, createDeck());
+    dealCards(playerArray, createDeck());
   }
-  const firstPlayer = findFirstPlayer(players);
 
-  // Build a shuffled turn order, but always start with the player holding 3♠
-  const otherIds = players.map(p => p.id).filter(id => id !== firstPlayer.id);
+  const firstPlayer = findFirstPlayer(playerArray);
+  const otherIds = playerArray.map(p => p.id).filter(id => id !== firstPlayer.id);
   for (let i = otherIds.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [otherIds[i], otherIds[j]] = [otherIds[j], otherIds[i]];
   }
   const turnOrder = [firstPlayer.id, ...otherIds];
 
+  // Store players as an object keyed by ID instead of an array
+  const playersById = {};
+  for (const p of playerArray) playersById[p.id] = p;
+
   return {
-    players,
+    players: playersById,
     turnOrder,
     currentPlayerIndex: 0,
     lastPlayerIndex: 0,
@@ -275,6 +279,11 @@ function beats(newPlay, currentPlay) {
   return false;
 }
 
+// Helper to get players as array from the object
+function getPlayersArray(game) {
+  return Object.values(game.players);
+}
+
 function nextPlayer(game) {
   do {
     game.currentPlayerIndex = (game.currentPlayerIndex + 1) % 4;
@@ -282,17 +291,17 @@ function nextPlayer(game) {
 }
 
 function checkGameWinner(game) {
-  return game.players.find(player => player.hand.length === 0) || null;
+  return getPlayersArray(game).find(player => player.hand.length === 0) || null;
 }
 
 function getSetWinner(game) {
-  const notPassed = game.players.find(player => !player.passed);
+  const notPassed = getPlayersArray(game).find(player => !player.passed);
   if (notPassed) return notPassed;
   return game.players[game.turnOrder[game.lastPlayerIndex]];
 }
 
 function resetSet(game, winner) {
-  game.players.forEach(player => player.passed = false);
+  getPlayersArray(game).forEach(player => player.passed = false);
   game.currentPlayerIndex = game.turnOrder.indexOf(winner.id);
   game.currentPlay = null;
   game.activePlayerCount = 4;

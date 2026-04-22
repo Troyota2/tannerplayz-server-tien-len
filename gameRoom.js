@@ -80,9 +80,9 @@ function startGame(code, isPractice) {
   const room = rooms[code];
   if (!room) return { error: 'Room not found' };
   if (room.players.length !== 4) return { error: 'Need exactly 4 players' };
-  const playerNames = room.players.map(p => p.name);
-  const assistedPlayerId = room.players.find(p => !p.isBot)?.id ?? 0;
-  room.gameState = initializeGameState(playerNames, isPractice, assistedPlayerId);
+  const assistedPlayerId = room.players.find(p => !p.isBot)?.id ?? room.players[0].id;
+  // Pass the full player objects, not just names
+  room.gameState = initializeGameState(room.players, isPractice, assistedPlayerId);
   room.started = true;
   return { success: true, gameState: room.gameState };
 }
