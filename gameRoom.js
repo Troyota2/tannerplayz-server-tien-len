@@ -343,7 +343,7 @@ function triggerBotTurns(code, onStateUpdate) {
 
     // EMERGENCY CHECK: If it's the first turn and the bot's logic didn't pick the 3 of Spades,
     // we force it to play the 3 of Spades as a single to prevent the game from freezing.
-    const isFirstTurn = gs.currentPlay === null && gs.players.every(p => p.hand.length === 13);
+    const isFirstTurn = gs.currentPlay === null && Object.values(gs.players).every(p => p.hand.length === 13);
     if (isFirstTurn && decision) {
        const has3S = decision.some(c => c.rank === '3' && c.suit === 'spades');
        if (!has3S) {

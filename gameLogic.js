@@ -341,7 +341,7 @@ function playTurn(game, cards) {
 
 function validatePlay(game, cards) {
   const type = getPlayType(cards);
-  const isOpeningMove = game.currentPlay === null && game.players.every(p => p.hand.length === 13);
+  const isOpeningMove = game.currentPlay === null && Object.values(game.players).every(p => p.hand.length === 13);
   
   // --- 1. COMBO STRUCTURE CHECKS ---
   if (type === null) {
