@@ -843,6 +843,12 @@ io.on('connection', (socket) => {
 
     socket.join(code);
 
+    // Restart timer if we're back to 2+ humans
+    const connectedHumans = room.players.filter(p => !p.isBot && p.isConnected).length;
+    if (connectedHumans >= 2 && room.timerEnabled) {
+      startTurnTimer(code, broadcastGameState);
+    }
+
     const gs = room.gameState;
     const currentPlay = gs ? gs.currentPlay : null;
     socket.emit('reconnect_success', {
@@ -876,6 +882,14 @@ io.on('connection', (socket) => {
       players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: room.hostId
     });
+
+    // Pause timer if human count drops below 2
+    const connectedHumans = room.players.filter(p => !p.isBot && p.isConnected).length;
+    if (connectedHumans < 2 && room.turnTimer) {
+      clearTimeout(room.turnTimer);
+      room.turnTimer = null;
+    }
+    
     logActivity(`${player.name} reconnected to ${maskCode(code)}`);
   });
 });
