@@ -34,9 +34,9 @@ function containsBannedWord(name) {
 function isValidUsername(name) {
   if (!name) return 'Please enter a username.';
   if (name.length < 2 || name.length > 16) return 'Username must be 2–16 characters.';
-  if (!/^[a-zA-Z0-9 _-]+$/.test(name)) return 'Username contains invalid characters.';
+  if (!/^[a-zA-Z0-9_-]+$/.test(name)) return 'Username contains invalid characters (no spaces).';
   if (containsBannedWord(name)) return 'Username contains inappropriate language.';
-  return null; // valid
+  return null;
 }
 
 function getUniqueName(baseName, players) {
@@ -47,7 +47,7 @@ function getUniqueName(baseName, players) {
   let i = 2;
   let newName;
   do {
-    newName = `${baseName} (${i})`;
+    newName = `${baseName}(${i})`;
     i++;
   } while (lowerNames.includes(newName.toLowerCase()));
   return newName;
@@ -653,7 +653,7 @@ io.on('connection', (socket) => {
           players: room.players.map(p => ({
             id: p.id,
             name: p.name,
-            cardCount: result.gameState.players[p.id].hand.length,
+            cardCount: result.gameState.players[p.id].hand.length ?? 0,
             isBot: p.isBot || false,
             passed: false
           }))
@@ -683,7 +683,7 @@ io.on('connection', (socket) => {
           players: room.players.map(p => ({
             id: p.id,
             name: p.name,
-            cardCount: result.gameState.players[p.id].hand.length,
+            cardCount: result.gameState.players[p.id].hand.length ?? 0,
             isBot: p.isBot || false,
             passed: false
           }))
@@ -891,7 +891,7 @@ function broadcastGameState(code) {
         players: room.players.map(p => ({
           id: p.id,
           name: p.name,
-          cardCount: gameState.players[p.id].hand.length,
+          cardCount: gameState.players[p.id].hand.length ?? 0,
           isBot: p.isBot || false,
           status: p.status,
           passed: gameState.players[p.id].passed
