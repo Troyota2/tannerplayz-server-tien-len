@@ -203,24 +203,22 @@ function reconnectPlayer(token, newSocketId) {
   for (const code in rooms) {
     const room = rooms[code];
     const player = room.players.find(p => p.reconnectToken === token);
-
-    if (room.cleanupTimer) {
-      clearTimeout(room.cleanupTimer);
-      room.cleanupTimer = null;
-    }
     
     if (player) {
       if (room.gameState && room.gameState.gameOver) return null;
 
-      // --- THE LOGIC STARTS HERE ---
+      // Clear timers only for the room the player is in
+      if (room.cleanupTimer) {
+        clearTimeout(room.cleanupTimer);
+        room.cleanupTimer = null;
+      }
       if (player.disconnectTimer) {
         clearTimeout(player.disconnectTimer);
         player.disconnectTimer = null;
       }
+
       player.isConnected = true;
       player.isBot = false;
-      // --- THE LOGIC ENDS HERE ---
-
       player.socketId = newSocketId;
       player.status = 'connected';
       return { code, room, player };
