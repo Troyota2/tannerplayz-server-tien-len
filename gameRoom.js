@@ -211,7 +211,7 @@ function disconnectPlayer(socketId, onStateUpdate) {
           if (!stillGone) return;
           r.players = r.players.filter(p => p.id !== player.id);
           if (r.hostId === player.id) promoteHost(code);
-          onLobbyRemove?.(code, r);
+          onStateUpdate?.(code, r);
         }, 5000);
       }
 
@@ -228,6 +228,8 @@ function reconnectPlayer(token, newSocketId) {
     const player = room.players.find(p => p.reconnectToken === token);
     
     if (player) {
+      // Never reconnect into a lobby — only active games
+      if (!room.started) return null;
       if (room.gameState && room.gameState.gameOver) return null;
 
       // Clear timers only for the room the player is in

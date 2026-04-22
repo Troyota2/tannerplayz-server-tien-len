@@ -741,111 +741,70 @@ io.on('connection', (socket) => {
       });
     });
     if (!result) return;
-    
+
     const { code, room, player } = result;
     const originalNameBeforeBot = player.name;
 
+    // Notify everyone of the disconnect immediately
     io.to(code).emit('player_joined', {
       players: room.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
       hostId: room.hostId
     });
     logActivity(`${originalNameBeforeBot} disconnected from room ${maskCode(code)}`);
 
-    // 1. Room Cleanup Timer
+    // Close the room if no humans remain at all
     const anyHumanConnected = room.players.some(p => !p.isBot && p.isConnected);
     if (!anyHumanConnected) {
       room.cleanupTimer = setTimeout(() => {
-        const socketIds = closeRoom(code);
+        closeRoom(code);
         logActivity(`Room ${maskCode(code)} closed because all humans disconnected.`);
       }, 30000);
     }
 
-    // 2. Disconnect handling
     if (!room.started) {
-      // LOBBY LOGIC (5s kick)
-
-      if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
-
-      player.disconnectTimer = setTimeout(() => {
-        const currentRoom = getRoom(code);
-        if (!currentRoom) return;
-
-        const currentPlayer = currentRoom.players.find(p => p.id === player.id);
-        if (!currentPlayer || currentPlayer.isConnected) return;
-
-        // Remove player from lobby
-        currentRoom.players = currentRoom.players.filter(p => p.id !== player.id);
-
-        if (!currentRoom.players.find(p => p.id === currentRoom.hostId)) {
-          promoteHost(code);
-        }
-
-        io.to(code).emit('player_joined', {
-          players: currentRoom.players.map(p => ({
-            id: p.id,
-            name: p.name,
-            status: p.status,
-            isBot: p.isBot || false
-          })),
-          hostId: currentRoom.hostId
-        });
-
-        logActivity(`${originalNameBeforeBot} removed from lobby (did not reconnect)`);
-
-      }, 5000);
-
-    } else {
-      // IN-GAME LOGIC (30s bot replace)
-
-      if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
-
-      player.disconnectTimer = setTimeout(() => {
-        const currentRoom = getRoom(code);
-        if (!currentRoom) return;
-
-        const currentPlayer = currentRoom.players.find(p => p.id === player.id);
-        if (!currentPlayer || currentPlayer.isConnected) return;
-
-        const botResult = replaceWithBot(code, player.id);
-        if (!botResult) return;
-
-        broadcastGameState(code);
-
-        io.to(code).emit('player_joined', {
-          players: currentRoom.players.map(p => ({
-            id: p.id,
-            name: p.name,
-            status: p.status,
-            isBot: p.isBot || false
-          })),
-          hostId: currentRoom.hostId
-        });
-
-        io.to(code).emit('bot_replaced_player', {
-          originalName: originalNameBeforeBot,
-          botName: botResult.player.name
-        });
-
-        logActivity(`${originalNameBeforeBot} replaced by bot ${botResult.player.name} in room ${maskCode(code)}`);
-
-        triggerBotTurns(code, broadcastGameState);
-
-      }, 30000);
+      // LOBBY: gameRoom.js disconnectPlayer already set a 5s timer to remove them.
+      // The onStateUpdate callback above handles the re-emit when that fires.
+      // Nothing else to do here.
+      return;
     }
 
-    // 3. 5-Second Edge Case (If it's their turn right now)
-    if (room.gameState && !room.gameState.gameOver) {
+    // IN-GAME: Replace with bot after 30s if they don't come back
+    if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+    player.disconnectTimer = setTimeout(() => {
+      const currentRoom = getRoom(code);
+      if (!currentRoom) return;
+
+      const currentPlayer = currentRoom.players.find(p => p.id === player.id);
+      if (!currentPlayer || currentPlayer.isConnected) return;
+
+      const botResult = replaceWithBot(code, player.id);
+      if (!botResult) return;
+
+      broadcastGameState(code);
+      io.to(code).emit('player_joined', {
+        players: currentRoom.players.map(p => ({
+          id: p.id, name: p.name, status: p.status, isBot: p.isBot || false
+        })),
+        hostId: currentRoom.hostId
+      });
+      io.to(code).emit('bot_replaced_player', {
+        originalName: originalNameBeforeBot,
+        botName: botResult.player.name
+      });
+      logActivity(`${originalNameBeforeBot} replaced by bot ${botResult.player.name} in room ${maskCode(code)}`);
+      triggerBotTurns(code, broadcastGameState);
+    }, 30000);
+
+    // IN-GAME: If it's their turn right now, force a pass after 5s
+    if (!room.gameState.gameOver) {
       const isCurrentTurn = room.gameState.turnOrder[room.gameState.currentPlayerIndex] === player.id;
       if (isCurrentTurn) {
         setTimeout(() => {
-          // SAFETY GUARD: Fetch the fresh room state and abort if it's gone
           const currentRoom = getRoom(code);
           if (!currentRoom || !currentRoom.gameState || currentRoom.gameState.gameOver) return;
-          
           const currentPlayer = currentRoom.players.find(p => p.id === player.id);
           if (currentPlayer && !currentPlayer.isConnected) {
-            // Force pass directly via gameLogic
-            const { playTurn } = require('./gameLogic'); 
+            const { playTurn } = require('./gameLogic');
             playTurn(currentRoom.gameState, null);
             broadcastGameState(code);
             triggerBotTurns(code, broadcastGameState);
