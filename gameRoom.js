@@ -192,6 +192,28 @@ function disconnectPlayer(socketId) {
       player.status = 'disconnected';
       player.isConnected = false;
       player.socketId = null;
+
+      // Only apply in lobby (not during game)
+      if (!room.started) {
+        player.disconnectTimer = setTimeout(() => {
+          const r = rooms[code];
+          if (!r) return;
+
+          // Make sure they didn't reconnect
+          const stillGone = r.players.find(p => p.id === player.id && !p.isConnected);
+          if (!stillGone) return;
+
+          // Remove player
+          r.players = r.players.filter(p => p.id !== player.id);
+
+          // Fix host if needed
+          if (r.hostId === player.id) promoteHost(code);
+
+          // Notify clients
+          onStateUpdate?.(code);
+        }, 5000);
+      }
+
       if (room.hostId === player.id) promoteHost(code);
       return { code, room, player }; // Fixed missing return
     }

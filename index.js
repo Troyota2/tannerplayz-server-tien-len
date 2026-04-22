@@ -746,30 +746,78 @@ io.on('connection', (socket) => {
       }, 30000);
     }
 
-    // 2. 30-Second Bot Takeover Timer
-    if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
-    player.disconnectTimer = setTimeout(() => {
-      const currentRoom = getRoom(code);
-      if (!currentRoom) return;
+    // 2. Disconnect handling
+    if (!room.started) {
+      // LOBBY LOGIC (5s kick)
 
-      const currentPlayer = currentRoom.players.find(p => p.id === player.id);
-      if (!currentPlayer || currentPlayer.isConnected) return; // Abort if they reconnected
+      if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
 
-      const botResult = replaceWithBot(code, player.id);
-      if (!botResult) return;
+      player.disconnectTimer = setTimeout(() => {
+        const currentRoom = getRoom(code);
+        if (!currentRoom) return;
 
-      broadcastGameState(code);
-      io.to(code).emit('player_joined', {
-        players: currentRoom.players.map(p => ({ id: p.id, name: p.name, status: p.status, isBot: p.isBot || false })),
-        hostId: currentRoom.hostId
-      });
-      io.to(code).emit('bot_replaced_player', {
-        originalName: originalNameBeforeBot,
-        botName: botResult.player.name
-      });
-      logActivity(`${originalNameBeforeBot} replaced by bot ${botResult.player.name} in room ${maskCode(code)}`);
-      triggerBotTurns(code, broadcastGameState);
-    }, 30000);
+        const currentPlayer = currentRoom.players.find(p => p.id === player.id);
+        if (!currentPlayer || currentPlayer.isConnected) return;
+
+        // Remove player from lobby
+        currentRoom.players = currentRoom.players.filter(p => p.id !== player.id);
+
+        if (currentRoom.hostId === player.id) {
+          promoteHost(code);
+        }
+
+        io.to(code).emit('player_joined', {
+          players: currentRoom.players.map(p => ({
+            id: p.id,
+            name: p.name,
+            status: p.status,
+            isBot: p.isBot || false
+          })),
+          hostId: currentRoom.hostId
+        });
+
+        logActivity(`${originalNameBeforeBot} removed from lobby (did not reconnect)`);
+
+      }, 5000);
+
+    } else {
+      // IN-GAME LOGIC (30s bot replace)
+
+      if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+
+      player.disconnectTimer = setTimeout(() => {
+        const currentRoom = getRoom(code);
+        if (!currentRoom) return;
+
+        const currentPlayer = currentRoom.players.find(p => p.id === player.id);
+        if (!currentPlayer || currentPlayer.isConnected) return;
+
+        const botResult = replaceWithBot(code, player.id);
+        if (!botResult) return;
+
+        broadcastGameState(code);
+
+        io.to(code).emit('player_joined', {
+          players: currentRoom.players.map(p => ({
+            id: p.id,
+            name: p.name,
+            status: p.status,
+            isBot: p.isBot || false
+          })),
+          hostId: currentRoom.hostId
+        });
+
+        io.to(code).emit('bot_replaced_player', {
+          originalName: originalNameBeforeBot,
+          botName: botResult.player.name
+        });
+
+        logActivity(`${originalNameBeforeBot} replaced by bot ${botResult.player.name} in room ${maskCode(code)}`);
+
+        triggerBotTurns(code, broadcastGameState);
+
+      }, 30000);
+    }
 
     // 3. 5-Second Edge Case (If it's their turn right now)
     if (room.gameState && !room.gameState.gameOver) {
