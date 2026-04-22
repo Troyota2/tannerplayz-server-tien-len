@@ -19,6 +19,7 @@ function createRoom(isPublic = false, perfectBotPlays = false, timerEnabled = tr
   rooms[code] = {
     code,
     players: [],
+    nextPlayerId: 0,
     gameState: null,
     started: false,
     lastActivity: Date.now(),
@@ -53,7 +54,7 @@ function joinRoom(code, playerName, socketId, token = null, deviceId = null) {
     return { success: true, player: existingPlayer, room };
   }
   const player = {
-    id: room.players.length,
+    id: room.nextPlayerId++,
     name: playerName,
     socketId,
     deviceId,
@@ -202,25 +203,18 @@ function disconnectPlayer(socketId, onStateUpdate) {
       player.isConnected = false;
       player.socketId = null;
 
-      // Only apply in lobby (not during game)
       if (!room.started) {
-        if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
-        player.disconnectTimer = setTimeout(() => {
-          const r = rooms[code];
-          if (!r || r.started) return; // Room gone or game started in the meantime
-
-          const idx = r.players.findIndex(p => p.id === player.id);
-          if (idx === -1) return; // Already removed
-          if (r.players[idx].isConnected) return; // Reconnected in time
-
-          r.players.splice(idx, 1);
-          if (r.hostId === player.id) promoteHost(code);
-          onStateUpdate?.(code, r);
-        }, 5000);
+        // Lobby: remove immediately, no reconnect possible
+        const idx = room.players.findIndex(p => p.id === player.id);
+        if (idx !== -1) room.players.splice(idx, 1);
+        if (room.hostId === player.id) promoteHost(code);
+        onStateUpdate?.(code, room);
+        return { code, room, player };
       }
 
+      // In-game: mark disconnected, bot replacement handled in index.js
       if (room.hostId === player.id) promoteHost(code);
-      return { code, room, player }; // Fixed missing return
+      return { code, room, player };
     }
   }
   return null;
@@ -275,7 +269,7 @@ function addBot(code) {
   const botName = getRandomBotName(usedNames);
 
   const bot = {
-    id: room.players.length,
+    id: room.nextPlayerId++,
     name: botName,
     socketId: null,
     status: 'connected',
