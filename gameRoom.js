@@ -221,14 +221,19 @@ function disconnectPlayer(socketId, onStateUpdate) {
 }
 
 function reconnectPlayer(token, newSocketId) {
+  console.log('[RECONNECT] Searching for token:', token);
   for (const code in rooms) {
     const room = rooms[code];
+    console.log(`[RECONNECT] Room ${code} - started: ${room.started}, players:`, 
+      room.players.map(p => ({ id: p.id, name: p.name, token: p.reconnectToken, isBot: p.isBot }))
+    );
     const player = room.players.find(p => p.reconnectToken === token);
     
     if (player) {
       // Never reconnect into a lobby — only active games
-      if (!room.started) return null;
-      if (room.gameState && room.gameState.gameOver) return null;
+      console.log('[RECONNECT] Token matched player:', player.id, player.name);
+      if (!room.started) { console.log('[RECONNECT] Blocked - room not started'); return null; }
+      if (room.gameState && room.gameState.gameOver) { console.log('[RECONNECT] Blocked - game over'); return null; }
 
       // Clear timers only for the room the player is in
       if (room.cleanupTimer) {

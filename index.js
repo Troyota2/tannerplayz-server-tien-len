@@ -819,7 +819,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('reconnect_player', (token) => {
+    console.log('[RECONNECT] Token received:', token);
+    console.log('[RECONNECT] Token in localStorage would be:', token);
     const result = reconnectPlayer(token, socket.id);
+    console.log('[RECONNECT] Result:', result ? `found player ${result.player.id} in room ${result.code}` : 'NULL - no match found');
     if (!result) { socket.emit('reconnect_failed'); return; }
     const { code, room, player } = result;
     
