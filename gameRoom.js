@@ -36,13 +36,14 @@ function createRoom(isPublic = false, perfectBotPlays = false, timerEnabled = tr
   return rooms[code];
 }
 
-function joinRoom(code, playerName, socketId, token = null) {
+function joinRoom(code, playerName, socketId, token = null, deviceId = null) {
   const room = rooms[code];
   if (!room) return { error: 'Room not found' };
   if (room.started) return { error: 'Game already started' };
   if (room.players.length >= 4) return { error: 'Room is full' };
   const existingPlayer = room.players.find(p =>
-    token && p.reconnectToken === token
+    (token && p.reconnectToken === token) ||
+    (deviceId && p.deviceId === deviceId)
   );
   if (existingPlayer) {
     existingPlayer.socketId = socketId;
@@ -54,6 +55,7 @@ function joinRoom(code, playerName, socketId, token = null) {
     id: room.players.length,
     name: playerName,
     socketId,
+    deviceId,
     status: "connected",
     reconnectToken: token,
     cardCount: 0,

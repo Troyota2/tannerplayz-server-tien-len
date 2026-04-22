@@ -481,7 +481,7 @@ io.on('connection', (socket) => {
     room.assistMode = !!assistMode;
     room.isPractice = !!isPractice;
     playerName = getUniqueName(playerName, room.players);
-    const result = joinRoom(room.code, playerName, socket.id, token);
+    const result = joinRoom(room.code, playerName, socket.id, token, null);
     if (result.error) { socket.emit('error', result.error); return; }
     socket.join(room.code);
     socket.emit('room_created', { 
@@ -505,9 +505,16 @@ io.on('connection', (socket) => {
       socket.emit('error', 'Room not found');
       return;
     }
-    const isDuplicate = room.players.some(p => p.deviceId === deviceId);
-    if (isDuplicate) {
-      return socket.emit('error_message', 'You are already in this room in another tab.');
+    const existing = room.players.find(p => p.deviceId === deviceId);
+    if (existing) {
+      const result = joinRoom(room.code, existing.name, socket.id, token, deviceId);
+      socket.join(room.code);
+      socket.emit('join_ack', {
+        code: room.code,
+        player: result.player,
+        token: result.player.reconnectToken,
+      });
+      return;
     }
     playerName = getUniqueName(playerName, room.players);
     const result = joinRoom(room.code, playerName, socket.id, token);
@@ -552,7 +559,7 @@ io.on('connection', (socket) => {
       return socket.emit('error_message', 'You are already in this room in another tab.');
     }
     playerName = getUniqueName(playerName, publicRoom.players); // also add this — was missing
-    const result = joinRoom(publicRoom.code, playerName, socket.id, token);
+    const result = joinRoom(publicRoom.code, playerName, socket.id, token, deviceId, deviceId);
     if (result.error) {
       socket.emit('find_match_result', { found: false });
       return;
@@ -764,7 +771,7 @@ io.on('connection', (socket) => {
         // Remove player from lobby
         currentRoom.players = currentRoom.players.filter(p => p.id !== player.id);
 
-        if (currentRoom.hostId === player.id) {
+        if (!currentRoom.players.find(p => p.id === currentRoom.hostId)) {
           promoteHost(code);
         }
 
