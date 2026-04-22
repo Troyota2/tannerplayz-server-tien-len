@@ -487,6 +487,7 @@ io.on('connection', (socket) => {
     socket.emit('room_created', { 
       code: room.code, 
       player: result.player, 
+      token: result.player.reconnectToken,
       assistMode: room.assistMode,
       isPractice: room.isPractice,
       perfectBotPlays: room.perfectBotPlays
@@ -517,7 +518,8 @@ io.on('connection', (socket) => {
     socket.join(room.code);
     socket.emit('join_ack', {
       code: room.code,
-      player: result.player
+      player: result.player,
+      token: result.player.reconnectToken,
     });
 
     io.to(room.code).emit('player_joined', {

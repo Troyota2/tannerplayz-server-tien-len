@@ -44,6 +44,12 @@ function joinRoom(code, playerName, socketId, token = null) {
   const existingPlayer = room.players.find(p =>
     token && p.reconnectToken === token
   );
+  if (existingPlayer) {
+    existingPlayer.socketId = socketId;
+    existingPlayer.isConnected = true;
+    existingPlayer.status = 'connected';
+    return { success: true, player: existingPlayer, room };
+  }
   const player = {
     id: room.players.length,
     name: playerName,
