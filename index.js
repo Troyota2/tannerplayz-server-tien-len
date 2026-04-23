@@ -876,9 +876,9 @@ io.on('connection', (socket) => {
     const activePlayerId = gs ? gs.turnOrder[gs.currentPlayerIndex] : null;
 
     const turnElapsedMs = (timerShouldBeActive && room.turnStartTime) ? (Date.now() - room.turnStartTime) : 0;
-    // Subtract 1s buffer so the visual bar reaches 0 slightly before or at the same time the server fires,
+    // Subtract 0.5s buffer so the visual bar reaches 0 slightly before or at the same time the server fires,
     // accounting for socket roundtrip delay and setInterval drift.
-    const turnRemainingSeconds = Math.max(0, 30 - Math.ceil(turnElapsedMs / 1000) - 1);
+    const turnRemainingSeconds = Math.max(0, 30 - Math.ceil(turnElapsedMs / 1000) - 0.5);
 
     socket.emit('reconnect_success', {
       code,
