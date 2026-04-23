@@ -448,11 +448,16 @@ function startTurnTimer(code, onStateUpdate) {
     }
 
     if (onStateUpdate) {
-      room.lastTimedOutPlayerId = activePlayerId; // Mark that this player timed out
-      onStateUpdate(code);
+      room.lastTimedOutPlayerId = activePlayerId; 
+      
+      // 1. Start the timer for the NEXT person FIRST to reset 'turnStartTime'
+      startTurnTimer(code, onStateUpdate); 
+      
+      // 2. NOW broadcast the update so everyone gets the fresh 30s start time
+      onStateUpdate(code); 
+      
+      // 3. Finally handle any bots
       triggerBotTurns(code, onStateUpdate);
-      // Restart timer for whoever's turn is next
-      startTurnTimer(code, onStateUpdate);
     }
   }, 30000);
 }
