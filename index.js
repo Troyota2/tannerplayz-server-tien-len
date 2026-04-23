@@ -89,12 +89,17 @@ app.get('/tien-len', (req, res) => {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TannerPlayz · Server Status</title>
+  <meta name="description" content="Check TannerPlayz server status, uptime, and connectivity.">
+  <meta property="og:title" content="TannerPlayz Server Status">
+  <meta property="og:description" content="Live status of TannerPlayz services.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://tannerplayz.com/tannerplayz-logo.png">
   <link rel="icon" type="image/png" href="https://tannerplayz.com/tannerplayz-logo.png">
   <link rel="apple-touch-icon" href="https://tannerplayz.com/tannerplayz-logo.png">
   <script src="https://tannerplayz.com/theme.js"></script>
   <link rel="stylesheet" href="https://tannerplayz.com/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --card-bg: #f9fafb;
@@ -359,7 +364,7 @@ app.get('/tien-len', (req, res) => {
 </head>
 <body>
 <div class="content-wrapper">
-  <h1>Server Status <span style="font-size:1rem;font-weight:700;background:var(--accent-blue);color:#fff;padding:0.25rem 0.75rem;border-radius:999px;vertical-align:middle;letter-spacing:0.01em">Tien Len</span></h1>
+  <h1>Server Status <span style="font-size:1rem;font-weight:700;background:var(--accent-blue);color:#fff;padding:0.25rem 0.75rem;border-radius:999px;vertical-align:middle;letter-spacing:0.01em">Tiến Lên</span></h1>
   <a class="link" href="https://servers.tannerplayz.com" style="margin-bottom:1.5rem;display:inline-block;">Back to Servers</a>
   <p class="subtitle">TannerPlayz is online and accepting connections.</p>
   <button onclick="location.reload()" style="margin-bottom:1.5rem;padding:8px 18px;background:var(--accent-blue);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;">Refresh</button>
