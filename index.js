@@ -858,7 +858,9 @@ io.on('connection', (socket) => {
 
     // Restart timer if we're back to 2+ humans
     const connectedHumans = room.players.filter(p => !p.isBot && p.isConnected).length;
-    if (connectedHumans >= 2 && room.timerEnabled) {
+    // Only restart the timer if it's not already running (i.e. it was paused due to <2 humans).
+    // If it's already running, don't restart it — that would reset the countdown and let players cheat by refreshing.
+    if (connectedHumans >= 2 && room.timerEnabled && !room.turnTimer) {
       startTurnTimer(code, broadcastGameState);
     }
 
