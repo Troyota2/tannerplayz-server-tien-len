@@ -419,6 +419,8 @@ function startTurnTimer(code, onStateUpdate) {
   const activePlayer = room.players.find(p => p.id === activePlayerId);
   if (!activePlayer || activePlayer.isBot) return;
 
+  room.turnStartTime = Date.now();
+
   room.turnTimer = setTimeout(() => {
     const r = rooms[code];
     if (!r || !r.gameState || r.gameState.gameOver || r.closing) return;

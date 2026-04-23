@@ -868,6 +868,9 @@ io.on('connection', (socket) => {
     const timerShouldBeActive = connectedHumans >= 2 && room.timerEnabled && gs && !gs.gameOver;
     const activePlayerId = gs ? gs.turnOrder[gs.currentPlayerIndex] : null;
 
+    const turnElapsedMs = (timerShouldBeActive && room.turnStartTime) ? (Date.now() - room.turnStartTime) : 0;
+    const turnRemainingSeconds = Math.max(0, 30 - Math.floor(turnElapsedMs / 1000));
+
     socket.emit('reconnect_success', {
       code,
       playerId: player.id,
@@ -883,6 +886,7 @@ io.on('connection', (socket) => {
       currentPlayIsBomb: currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false,
       timerActive: timerShouldBeActive,
       activePlayerId,
+      turnRemainingSeconds,
       players: room.players.map(p => {
         const playerState = gs && gs.players[p.id];
         return {
