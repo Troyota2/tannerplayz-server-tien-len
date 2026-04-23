@@ -939,6 +939,15 @@ function broadcastGameState(code) {
   const connectedHumans = room.players.filter(p => !p.isBot && p.isConnected).length;
   const timerActive = connectedHumans >= 2 && room.timerEnabled && !gameState.gameOver;
 
+  const turnElapsedMs = (timerActive && room.turnStartTime)
+    ? (Date.now() - room.turnStartTime)
+    : 0;
+
+  const turnRemainingSeconds = Math.max(
+    0,
+    30 - Math.ceil(turnElapsedMs / 1000) - 0.5
+  );
+
   room.players.forEach(player => {
     if (player.isBot) return;
     const playerSocket = io.sockets.sockets.get(player.socketId);
@@ -953,6 +962,7 @@ function broadcastGameState(code) {
         lastSetWinnerId: gameState.lastSetWinnerId,
         lastTimedOutPlayerId: room.lastTimedOutPlayerId,
         timerActive,
+        turnRemainingSeconds,
         players: room.players.map(p => ({
           id: p.id,
           name: p.name,
