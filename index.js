@@ -981,7 +981,14 @@ function broadcastGameState(code) {
     }
     room.lastTimedOutPlayerId = null;
   });
-  if (gameState.gameOver) { // Prevent reconnect, and close the room after 10 seconds of the game ending
+  if (gameState.gameOver) {
+    if (!room.winnerLogged) {
+      room.winnerLogged = true;
+      const winnerPlayer = room.players.find(p => p.id === gameState.winner?.id);
+      const winnerName = winnerPlayer?.name || gameState.winner?.name || 'Unknown';
+      const isBot = winnerPlayer?.isBot ? ' (Bot)' : '';
+      logActivity(`🏆 ${winnerName}${isBot} won in room ${maskCode(code)}`);
+    }
     room.players.forEach(p => {
       p.reconnectToken = null; 
     });
