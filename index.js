@@ -96,16 +96,11 @@ app.get('/tien-len', (req, res) => {
   <meta property="og:image" content="https://tannerplayz.com/tannerplayz-logo.png">
   <link rel="icon" type="image/png" href="https://tannerplayz.com/tannerplayz-logo.png">
   <link rel="apple-touch-icon" href="https://tannerplayz.com/tannerplayz-logo.png">
-  <script src="https://tannerplayz.com/theme.js"></script>
   <link rel="stylesheet" href="https://tannerplayz.com/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --card-bg: #f9fafb;
-      --card-border: #e5e7eb;
-    }
-    [data-theme="dark"] {
       --card-bg: #1f2937;
       --card-border: #374151;
     }
@@ -183,10 +178,8 @@ app.get('/tien-len', (req, res) => {
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
-    .badge-waiting { background: #fef3c7; color: #92400e; }
-    .badge-playing { background: #d1fae5; color: #065f46; }
-    [data-theme="dark"] .badge-waiting { background: #451a03; color: #fcd34d; }
-    [data-theme="dark"] .badge-playing { background: #022c22; color: #6ee7b7; }
+    .badge-waiting { background: #451a03; color: #fcd34d; }
+    .badge-playing { background: #022c22; color: #6ee7b7; }
     .row-right { margin-left: auto; font-size: 0.8rem; opacity: 0.6; }
     .log-time { font-family: monospace; font-size: 0.72rem; opacity: 0.5; white-space: nowrap; }
     .empty { font-size: 0.85rem; opacity: 0.5; padding: 0.5rem 0; }
@@ -269,8 +262,8 @@ app.get('/tien-len', (req, res) => {
     }
 
     .badge-live {
-      background: rgba(16, 185, 129, 0.12);
-      color: #059669;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
       border: 1px solid rgba(16, 185, 129, 0.3);
     }
 
@@ -278,11 +271,6 @@ app.get('/tien-len', (req, res) => {
       background: rgba(128,128,128,0.1);
       color: var(--text-main);
       border: 1px solid rgba(128,128,128,0.2);
-    }
-
-    [data-theme="dark"] .badge-live {
-      background: rgba(16, 185, 129, 0.15);
-      color: #34d399;
     }
 
     .game-description {
@@ -449,12 +437,6 @@ app.get('/tien-len', (req, res) => {
       <a href="https://servers.tannerplayz.com">Servers</a>
     </nav>
     <p style="margin-top: 10px; font-size: 14px;">Enjoying the games? <a href="https://ko-fi.com/tannerplayz" target="_blank">Support the server on Ko-fi ☕</a></p>
-    <div class="toggle-container">
-      <span>Dark Mode</span>
-      <button id="themeToggleBtn" type="button" aria-label="Toggle dark mode">
-        <div class="switch-handle"></div>
-      </button>
-    </div>
     <p>&copy; 2026 TannerPlayz</p>
   </footer>
 </div>
