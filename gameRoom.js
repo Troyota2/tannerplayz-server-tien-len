@@ -1,9 +1,15 @@
 const { initializeGameState, playTurn, validatePlay } = require('./gameLogic');
-const { getBotPlay, getRandomBotName, calculateBestMove } = require('./botLogic');
+const { getBotPlay, getRandomBotName, calculateBestMove, generateRealisticUsername, computeSecretBotThinkDelay } = require('./botLogic');
 
 const GAME_HARD_CAP_MS = 1 * 60 * 60 * 1000; // 1 hour hard cap
+const GAME_OVER_CLOSE_MS = 120 * 1000; // 2 minutes — gives time for a rematch click
 
 const rooms = {}; // All active game rooms
+
+const MATCHMAKING_FALLBACK_MIN_MS = 15000;
+const MATCHMAKING_FALLBACK_MAX_MS = 25000;
+const MATCHMAKING_FALLBACK_PER_PLAYER_MS = 1200; // small nudge per other human online right now
+const MATCHMAKING_FALLBACK_MAX_BONUS_MS = 10000; // caps it so a busier site never makes anyone wait too long
 
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -34,6 +40,9 @@ function createRoom(isPublic = false, perfectBotPlays = false, timerEnabled = tr
     timerEnabled: timerEnabled,
     closing: false,
     hardCapTimer: null,
+    matchmakingTimer: null,
+    autoStartTimer: null,
+    gameOverCloseTimer: null,
   };
 
   return rooms[code];
@@ -78,6 +87,52 @@ function findPublicRoom() {
   ) || null;
 }
 
+function findActiveRoomForDevice(deviceId) {
+  if (!deviceId) return null;
+  for (const code in rooms) {
+    const room = rooms[code];
+    const player = room.players.find(p => p.deviceId === deviceId);
+    if (player && room.started && room.gameState && !room.gameState.gameOver) {
+      return { room, player };
+    }
+  }
+  return null;
+}
+
+function getOnlineHumanCount() {
+  return Object.values(rooms).reduce(
+    (sum, r) => sum + r.players.filter(p => !p.isBot && p.isConnected).length,
+    0
+  );
+}
+
+function scheduleMatchmakingFallback(code, onNoOpponentFound) {
+  const room = rooms[code];
+  if (!room || !room.isPublic || room.started || room.closing) return;
+  if (room.players.length >= 4) return;
+  if (room.matchmakingTimer) clearTimeout(room.matchmakingTimer);
+
+  const othersOnline = Math.max(0, getOnlineHumanCount() - room.players.filter(p => !p.isBot && p.isConnected).length);
+  const bonus = Math.min(othersOnline * MATCHMAKING_FALLBACK_PER_PLAYER_MS, MATCHMAKING_FALLBACK_MAX_BONUS_MS);
+  const delay = MATCHMAKING_FALLBACK_MIN_MS + bonus + Math.random() * (MATCHMAKING_FALLBACK_MAX_MS - MATCHMAKING_FALLBACK_MIN_MS);
+
+  room.matchmakingTimer = setTimeout(() => {
+    const r = rooms[code];
+    if (!r || r.started || r.closing) return;
+    r.matchmakingTimer = null;
+    if (r.players.length >= 4) return;
+    onNoOpponentFound(code);
+  }, delay);
+}
+
+function clearMatchmakingFallback(code) {
+  const room = rooms[code];
+  if (room && room.matchmakingTimer) {
+    clearTimeout(room.matchmakingTimer);
+    room.matchmakingTimer = null;
+  }
+}
+
 function startGame(code, isPractice) {
   const room = rooms[code];
   if (!room) return { error: 'Room not found' };
@@ -87,6 +142,30 @@ function startGame(code, isPractice) {
   room.gameState = initializeGameState(room.players, isPractice, assistedPlayerId);
   room.started = true;
   return { success: true, gameState: room.gameState };
+}
+
+function resetRoomForRematch(code) {
+  const room = rooms[code];
+  if (!room) return { error: 'Room not found' };
+  if (room.players.length !== 4) return { error: 'Need exactly 4 players' };
+  if (!room.gameState || !room.gameState.gameOver) return { error: 'Match still in progress' };
+
+  if (room.gameOverCloseTimer) {
+    clearTimeout(room.gameOverCloseTimer);
+    room.gameOverCloseTimer = null;
+  }
+  if (room.turnTimer) {
+    clearTimeout(room.turnTimer);
+    room.turnTimer = null;
+  }
+
+  room.closing = false;
+  room.winnerLogged = false;
+  room.started = false;
+  room.gameState = null;
+  room.lastTimedOutPlayerId = null;
+
+  return { success: true };
 }
 
 function handlePlay(code, socketId, cards, onStateUpdate) {
@@ -130,11 +209,13 @@ function removePlayer(socketId) {
     if (index !== -1) {
       const player = room.players[index];
       room.players.splice(index, 1);
-      if (room.players.length === 0) {
+      if (room.players.length === 0 || room.players.every(p => p.isBot)) {
+        if (room.matchmakingTimer) clearTimeout(room.matchmakingTimer);
+        if (room.autoStartTimer) clearTimeout(room.autoStartTimer);
         delete rooms[code];
-      } else {
-        if (room.hostId === player.id) promoteHost(code);
+        return { code, room, player, roomClosed: true };
       }
+      if (room.hostId === player.id) promoteHost(code);
       return { code, room, player };
     }
   }
@@ -184,6 +265,18 @@ function closeRoom(code) {
     clearTimeout(room.hardCapTimer);
     room.hardCapTimer = null;
   }
+  if (room.matchmakingTimer) {
+    clearTimeout(room.matchmakingTimer);
+    room.matchmakingTimer = null;
+  }
+  if (room.autoStartTimer) {
+    clearTimeout(room.autoStartTimer);
+    room.autoStartTimer = null;
+  }
+  if (room.gameOverCloseTimer) {
+    clearTimeout(room.gameOverCloseTimer);
+    room.gameOverCloseTimer = null;
+  }
   delete rooms[code];
   return socketIds;
 }
@@ -213,6 +306,12 @@ function disconnectPlayer(socketId, onStateUpdate) {
         // Lobby: remove immediately, no reconnect possible
         const idx = room.players.findIndex(p => p.id === player.id);
         if (idx !== -1) room.players.splice(idx, 1);
+        if (room.players.length === 0 || room.players.every(p => p.isBot)) {
+          if (room.matchmakingTimer) clearTimeout(room.matchmakingTimer);
+          if (room.autoStartTimer) clearTimeout(room.autoStartTimer);
+          delete rooms[code];
+          return { code, room, player, roomClosed: true };
+        }
         if (room.hostId === player.id) promoteHost(code);
         onStateUpdate?.(code, room);
         return { code, room, player };
@@ -293,6 +392,32 @@ function addBot(code) {
   return { success: true, bot, room };
 }
 
+function addSecretBot(code) {
+  const room = rooms[code];
+  if (!room) return { error: 'Room not found' };
+  if (!room.isPublic) return { error: 'Secret bots are only for public matchmaking rooms' };
+  if (room.started) return { error: 'Game already started' };
+  if (room.players.length >= 4) return { error: 'Room is full' };
+
+  const usedNames = room.players.map(p => p.name);
+  const botName = generateRealisticUsername(usedNames);
+
+  const bot = {
+    id: room.nextPlayerId++,
+    name: botName,
+    socketId: null,
+    status: 'connected',
+    reconnectToken: null,
+    isBot: true,        // keeps every existing AI-trigger code path working unmodified
+    isSecretBot: true,  // internal-only — never sent to the client
+    isConnected: true,
+  };
+
+  room.players.push(bot);
+  room.lastActivity = Date.now();
+  return { success: true, bot, room };
+}
+
 function replaceWithBot(code, playerId) {
   const room = rooms[code];
   if (!room || !room.gameState) return null;
@@ -341,6 +466,11 @@ function triggerBotTurns(code, onStateUpdate) {
 
   if (!currentPlayer || !currentPlayer.isBot) return;
 
+  const botPlayerState = room.gameState.players[currentPlayerId];
+  const delay = currentPlayer.isSecretBot
+    ? computeSecretBotThinkDelay(botPlayerState ? botPlayerState.hand : [], room.gameState.currentPlay)
+    : 1200;
+
   setTimeout(() => {
     const gs = room.gameState;
     if (!gs || gs.gameOver) return;
@@ -368,7 +498,7 @@ function triggerBotTurns(code, onStateUpdate) {
     onStateUpdate(code);
     triggerBotTurns(code, onStateUpdate);
     startTurnTimer(code, onStateUpdate);
-  }, 1200);
+  }, delay);
 }
 
 function getSuggestedPlay(code, playerId) {
@@ -475,4 +605,10 @@ function scheduleHardCap(code, emitRoomClosed) {
   }, GAME_HARD_CAP_MS);
 }
 
-module.exports = { createRoom, joinRoom, findPublicRoom, startGame, handlePlay, handlePass, removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer, promoteHost, kickPlayer, promotePlayerToHost, addBot, replaceWithBot, removeBot, triggerBotTurns, getSuggestedPlay, startTurnTimer, scheduleHardCap };
+module.exports = {
+  createRoom, joinRoom, findPublicRoom, startGame, resetRoomForRematch, handlePlay, handlePass,
+  removePlayer, getRoom, getRooms, closeRoom, checkLobbyTimeouts, disconnectPlayer, reconnectPlayer,
+  promoteHost, kickPlayer, promotePlayerToHost, addBot, addSecretBot, replaceWithBot, removeBot,
+  triggerBotTurns, getSuggestedPlay, startTurnTimer, scheduleHardCap, GAME_OVER_CLOSE_MS,
+  findActiveRoomForDevice, scheduleMatchmakingFallback, clearMatchmakingFallback,
+};

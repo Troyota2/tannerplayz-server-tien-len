@@ -64,6 +64,120 @@ function getRandomBotName(usedNames = []) {
     return name + suffix;
 }
 
+// ---- REALISTIC BOT NAMES ----
+// Used only for "secret" matchmaking bots — these are disguised as real players,
+// so they need names a human would actually pick, not obvious bot handles.
+
+const RN_FIRST_NAMES = [
+    'jordan','alex','sam','riley','casey','morgan','taylor','jamie','avery','drew',
+    'blake','cameron','dakota','elliot','finley','harper','hayden','jesse','kai','logan',
+    'parker','quinn','reese','rowan','sage','skyler','peyton','emerson','marley','shawn',
+    'tyler','austin','brandon','justin','kevin','ryan','derek','nathan','cody','trevor',
+    'megan','ashley','brittany','jessica','amanda','lauren','kayla','hannah','chloe','olivia',
+];
+
+const RN_LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
+
+const RN_ADJECTIVES = [
+    'shadow','silent','crimson','frozen','lucky','swift','lazy','sneaky','rusty','golden',
+    'midnight','electric','feral','stormy','quiet','wild','iron','dizzy','salty','mellow',
+    'grumpy','sly','rogue','solar','arctic','crazy','chill','toxic','vivid','lone',
+];
+
+const RN_NOUNS = [
+    'falcon','wolf','otter','panther','viper','raven','tiger','fox','hawk','bear',
+    'dragon','phoenix','koala','penguin','badger','lynx','cobra','shark','moose','yeti',
+    'goblin','wizard','ranger','pirate','ninja','knight','samurai','pilot','rider','nomad',
+];
+
+const RN_HOBBY_WORDS = [
+    'coder','gamer','bookworm','runner','baker','biker','hiker','skater','painter','chef',
+    'gardener','angler','climber',
+];
+
+const RN_LEET_MAP = { a: '4', e: '3', i: '1', o: '0', s: '5' };
+
+function rnPick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function rnCap(str) {
+    return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+function rnLeetify(str, intensity = 0.4) {
+    return str.split('').map(ch => {
+        const lower = ch.toLowerCase();
+        if (RN_LEET_MAP[lower] && Math.random() < intensity) return RN_LEET_MAP[lower];
+        return ch;
+    }).join('');
+}
+
+function rnNumberSuffix() {
+    const roll = Math.random();
+    if (roll < 0.35) return '';                                         // no number at all
+    if (roll < 0.55) return String(Math.floor(Math.random() * 10));     // single digit
+    if (roll < 0.8) return String(Math.floor(Math.random() * 89) + 10); // 2-digit
+    const years = ['97','98','99','00','01','02','03','04','05','06','07','08','09','10','11','12','13','14','15'];
+    return rnPick(years);                                               // birth-year-style
+}
+
+const RN_STRATEGIES = [
+    () => rnCap(rnPick(RN_FIRST_NAMES)) + rnNumberSuffix(),                                                                     // Jordan92
+    () => `${rnPick(RN_FIRST_NAMES)}_${rnPick(RN_LETTERS)}${rnNumberSuffix()}`,                                                 // sam_r14
+    () => rnCap(rnPick(RN_ADJECTIVES)) + rnCap(rnPick(RN_NOUNS)) + rnNumberSuffix(),                                            // ShadowFalcon22
+    () => `The${rnCap(rnPick(RN_NOUNS))}${rnNumberSuffix()}`,                                                                   // TheOtter
+    () => `${rnPick(RN_HOBBY_WORDS)}_${rnPick(RN_FIRST_NAMES)}`,                                                                // coder_riley
+    () => rnLeetify(rnCap(rnPick(RN_NOUNS))) + rnNumberSuffix(),                                                                // V1p3r07
+    () => `${rnPick(RN_FIRST_NAMES)}${rnPick(RN_LETTERS)}`,                                                                     // megank
+    () => `${rnPick(RN_LETTERS)}${rnPick(RN_LETTERS)}${rnPick(['money','dawg','fam','vibes','ttv',''])}${rnNumberSuffix()}`,    // tmoney23
+    () => `${rnPick(RN_ADJECTIVES)}_${rnPick(RN_NOUNS)}`,                                                                       // lazy_koala
+];
+
+function sanitizeUsername(raw) {
+    let clean = raw.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (clean.length > 16) clean = clean.slice(0, 16);
+    if (clean.length < 2) clean = clean + 'x' + Math.floor(Math.random() * 9);
+    return clean;
+}
+
+function generateRealisticUsername(usedNames = []) {
+    const lowerUsed = usedNames.map(n => n.toLowerCase());
+    let attempt;
+    let tries = 0;
+    do {
+        attempt = sanitizeUsername(rnPick(RN_STRATEGIES)());
+        tries++;
+    } while (lowerUsed.includes(attempt.toLowerCase()) && tries < 10);
+    return attempt;
+}
+
+// ---- SECRET BOT THINKING TIME ----
+// Secret matchmaking bots need to feel like they're actually thinking before playing,
+// unlike explicitly-added bots (which play fast since the player already knows they're bots).
+
+const THINK_BASE_MIN_MS = 1500;
+const THINK_BASE_MAX_MS = 3200;
+const THINK_PER_CARD_MS = 90;       // a bigger hand takes a little longer to scan
+const THINK_CARD_CAP_MS = 1400;     // cap how much hand size alone can add
+const THINK_LEAD_BONUS_MS = 900;    // leading a set (choosing what to open with) takes more thought
+const THINK_BOMB_BONUS_MS = 1100;   // weighing whether to burn a bomb takes longer
+
+function computeSecretBotThinkDelay(hand, currentPlay) {
+    const handSize = Array.isArray(hand) ? hand.length : 13;
+    const cardBonus = Math.min(handSize * THINK_PER_CARD_MS, THINK_CARD_CAP_MS);
+
+    const isLeading = currentPlay === null;
+    const situationBonus = isLeading ? THINK_LEAD_BONUS_MS : 0;
+
+    // A 2 or a small hand raises the odds a bomb is in consideration — worth a longer pause.
+    const bombConsideration = !isLeading && handSize <= 8 ? THINK_BOMB_BONUS_MS * 0.5 : 0;
+
+    const min = THINK_BASE_MIN_MS + cardBonus * 0.5 + situationBonus * 0.5 + bombConsideration * 0.5;
+    const max = THINK_BASE_MAX_MS + cardBonus + situationBonus + bombConsideration;
+    return Math.round(min + Math.random() * (max - min));
+}
+
 // ---- COMBO DETECTION ----
 // Scans the bot's hand and returns a Set of card values that belong to a
 // pair, triple, or sequence. The bot uses this to avoid playing singles
@@ -516,4 +630,4 @@ function calculateBestMove(hand, currentPlay) {
     return { play: null, reason: "Better to pass and save your strength." };
 }
 
-module.exports = { getBotPlay, getRandomBotName, calculateBestMove };
+module.exports = { getBotPlay, getRandomBotName, calculateBestMove, generateRealisticUsername, computeSecretBotThinkDelay };
