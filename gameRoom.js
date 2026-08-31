@@ -540,29 +540,36 @@ function startTurnTimer(code, onStateUpdate) {
     room.turnTimer = null;
   }
 
-  // Require at least 2 human and timer to be enabled
-  const humanPlayers = room.players.filter(p => !p.isBot && p.isConnected).length;
-  if (humanPlayers < 2 || !room.timerEnabled) return;
+  if (!room.timerEnabled) return;
 
-  // Only run the timer when it's a human's turn
   const activePlayerId = room.gameState.turnOrder[room.gameState.currentPlayerIndex];
   const activePlayer = room.players.find(p => p.id === activePlayerId);
-  if (!activePlayer || activePlayer.isBot) return;
+
+  // Secret bots: show a real-looking countdown so a matchmade match never looks
+  // different from a real 4-human game — but don't actually enforce a timeout,
+  // the bot's own think-delay in triggerBotTurns already handles its pacing.
+  if (activePlayer && activePlayer.isSecretBot) {
+    room.turnStartTime = Date.now();
+    return;
+  }
+
+  // Disclosed bots (explicitly added by the host) or a missing/disconnected
+  // player: no visible timer needed.
+  if (!activePlayer || activePlayer.isBot || !activePlayer.isConnected) {
+    room.turnStartTime = null;
+    return;
+  }
 
   room.turnStartTime = Date.now();
 
   room.turnTimer = setTimeout(() => {
     const r = rooms[code];
     if (!r || !r.gameState || r.gameState.gameOver || r.closing) return;
-
-    // Re-check human count at fire time — player may have disconnected
-    const humanPlayersNow = r.players.filter(p => !p.isBot && p.isConnected).length;
-    if (humanPlayersNow < 2 || !r.timerEnabled) return;
+    if (!r.timerEnabled) return;
 
     const gs = r.gameState;
-    const currentActiveId = gs.turnOrder[gs.currentPlayerIndex];
     // Safety check: make sure it's still the same player's turn
-    if (currentActiveId !== activePlayerId) return;
+    if (gs.turnOrder[gs.currentPlayerIndex] !== activePlayerId) return;
 
     const playerState = gs.players[activePlayerId];
 

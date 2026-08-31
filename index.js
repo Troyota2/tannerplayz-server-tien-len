@@ -1008,19 +1008,22 @@ io.on('connection', (socket) => {
 
     socket.join(code);
 
-    // Restart timer if we're back to 2+ humans
-    const connectedHumans = room.players.filter(p => !p.isBot && p.isConnected).length;
-    // Only restart the timer if it's not already running (i.e. it was paused due to <2 humans).
-    // If it's already running, don't restart it — that would reset the countdown and let players cheat by refreshing.
-    if (connectedHumans >= 2 && room.timerEnabled && !room.turnTimer) {
-      startTurnTimer(code, broadcastGameState);
-    }
-
     const gs = room.gameState;
     const currentPlay = gs ? gs.currentPlay : null;
-    
-    const timerShouldBeActive = connectedHumans >= 2 && room.timerEnabled && gs && !gs.gameOver;
     const activePlayerId = gs ? gs.turnOrder[gs.currentPlayerIndex] : null;
+    const activePlayerObj = activePlayerId !== null ? room.players.find(p => p.id === activePlayerId) : null;
+    const isDisclosedBot = !!activePlayerObj && activePlayerObj.isBot && !activePlayerObj.isSecretBot;
+    const timerShouldBeActive = !!activePlayerObj && !isDisclosedBot
+      && (activePlayerObj.isSecretBot || activePlayerObj.isConnected)
+      && room.timerEnabled && !!gs && !gs.gameOver;
+
+    // Restart the timer if it should be running but isn't (e.g. it was paused
+    // because the sole human disconnected, and this is them reconnecting).
+    // Don't restart if already running — that would reset the countdown and
+    // let players cheat by refreshing.
+    if (timerShouldBeActive && !room.turnTimer) {
+      startTurnTimer(code, broadcastGameState);
+    }
 
     const turnElapsedMs = (timerShouldBeActive && room.turnStartTime) ? (Date.now() - room.turnStartTime) : 0;
     // Subtract 0.5s buffer so the visual bar reaches 0 slightly before or at the same time the server fires,
@@ -1062,12 +1065,6 @@ io.on('connection', (socket) => {
       hostId: room.hostId
     });
 
-    // Pause timer if human count drops below 2
-    if (connectedHumans < 2 && room.turnTimer) {
-      clearTimeout(room.turnTimer);
-      room.turnTimer = null;
-    }
-    
     const realName = player.replacedPlayerName || player.name;
     logActivity(`${realName} reconnected to ${maskCode(code)}`);
 
@@ -1083,8 +1080,12 @@ function broadcastGameState(code) {
   const currentPlay = gameState.currentPlay;
   const currentPlayIsBomb = currentPlay && currentPlay.length > 0 ? isBomb(currentPlay) : false;
 
-  const connectedHumans = room.players.filter(p => !p.isBot && p.isConnected).length;
-  const timerActive = connectedHumans >= 2 && room.timerEnabled && !gameState.gameOver;
+  const activePlayerId = gameState.turnOrder[gameState.currentPlayerIndex];
+  const activePlayerObj = room.players.find(p => p.id === activePlayerId);
+  const isDisclosedBot = !!activePlayerObj && activePlayerObj.isBot && !activePlayerObj.isSecretBot;
+  const timerActive = !!activePlayerObj && !isDisclosedBot
+    && (activePlayerObj.isSecretBot || activePlayerObj.isConnected)
+    && room.timerEnabled && !gameState.gameOver;
 
   const turnElapsedMs = (timerActive && room.turnStartTime)
     ? (Date.now() - room.turnStartTime)
