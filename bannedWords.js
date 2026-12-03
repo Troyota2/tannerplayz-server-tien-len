@@ -1,6 +1,10 @@
-// Words that are not allowed in usernames.
-// Used by containsBannedWord() in index.js, which also catches symbols
-// placed between letters (e.g. "s.h.i.t").
-module.exports = [
-  'fuck','shit','bitch','asshole','nigger','nigga','faggot','cunt','dick','pussy','rape','kys'
+// Blocked anywhere in a name, even inside other words or split by _ and -.
+const BLOCK_ANYWHERE = [
+  'fuck','shit','bitch','asshole','nigger','nigga','faggot','cunt','pussy'
 ];
+
+// Blocked only as their own word ("Dick", "dick_99", "BigDick"),
+// so normal names like "Dickens", "Grapefruit" and "Skyscraper" still work.
+const BLOCK_WHOLE_WORD = ['dick','rape','kys'];
+
+module.exports = { BLOCK_ANYWHERE, BLOCK_WHOLE_WORD };

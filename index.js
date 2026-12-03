@@ -19,20 +19,19 @@ const io = new Server(server, {
 
 // --- USERNAME VALIDATION ---
 
-const BANNED_WORDS = require('./bannedWords');
-
-function normalizeName(str) {
-  return str
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, ''); // removes spaces/symbols
-}
+const { BLOCK_ANYWHERE, BLOCK_WHOLE_WORD } = require('./bannedWords');
 
 function containsBannedWord(name) {
-  const clean = normalizeName(name);
-  return BANNED_WORDS.some(word => {
-    const regex = new RegExp(word.split('').join('[^a-z0-9]*'), 'i');
-    return regex.test(name);
-  });
+  // 1. Squash out everything but letters, so "s_h_i_t" becomes "shit"
+  const squashed = name.toLowerCase().replace(/[^a-z]/g, '');
+  if (BLOCK_ANYWHERE.some(word => squashed.includes(word))) return true;
+
+  // 2. Split the name into words: on _, -, digits, and camelCase ("BigDick" -> "Big Dick")
+  const words = name
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/);
+  return words.some(word => BLOCK_WHOLE_WORD.includes(word));
 }
 
 function isValidUsername(name) {
